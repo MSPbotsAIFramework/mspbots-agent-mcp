@@ -15,7 +15,8 @@
     "priority": "P1",
     "data": "2q tenant API key; no other data",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-002",
@@ -33,7 +34,8 @@
     "priority": "P1",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-003",
@@ -51,7 +53,8 @@
     "priority": "P2",
     "data": "2q tenant API key; one wait of about 10 minutes",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-004",
@@ -69,7 +72,8 @@
     "priority": "P1",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-005",
@@ -86,7 +90,8 @@
     "priority": "P1",
     "data": "agent from TC-AGTOFF-001",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-006",
@@ -103,7 +108,8 @@
     "priority": "P1",
     "data": "2q tenant API key; an installed connector read from get_connectors at run time",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-007",
@@ -121,7 +127,8 @@
     "priority": "P1",
     "data": "admin Tom @ 2q; agent from TC-AGTOFF-006",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-008",
@@ -137,7 +144,8 @@
     "priority": "P1",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-009",
@@ -154,7 +162,8 @@
     "priority": "P1",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-010",
@@ -171,7 +180,8 @@
     "priority": "P1",
     "data": "2q: a not_installed row from get_connectors at run time",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-011",
@@ -190,7 +200,8 @@
     "priority": "P1",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-012",
@@ -207,7 +218,8 @@
     "priority": "P1",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-013",
@@ -224,7 +236,8 @@
     "priority": "P1",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-014",
@@ -240,7 +253,8 @@
     "priority": "P2",
     "data": "agent from TC-AGTOFF-001",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-015",
@@ -257,7 +271,8 @@
     "priority": "P2",
     "data": "2q tenant API key",
     "data_ready": true,
-    "result": "untested"
+    "result": "untested",
+    "reason": "Needs the 2q tenant on INT with this change published; the MCP is only deployed by the review leg after merge. Run by the INT/manual verification after release; nothing in the local mock can stand in for the platform."
   },
   {
     "id": "TC-AGTOFF-016",
@@ -271,7 +286,8 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   },
   {
     "id": "TC-AGTOFF-017",
@@ -285,7 +301,8 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   },
   {
     "id": "TC-AGTOFF-018",
@@ -299,7 +316,8 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   },
   {
     "id": "TC-AGTOFF-019",
@@ -313,7 +331,8 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   },
   {
     "id": "TC-AGTOFF-020",
@@ -327,7 +346,8 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   },
   {
     "id": "TC-AGTOFF-021",
@@ -341,7 +361,8 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   },
   {
     "id": "TC-AGTOFF-022",
@@ -355,7 +376,8 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   },
   {
     "id": "TC-AGTOFF-023",
@@ -369,6 +391,7 @@
     "priority": "P1",
     "data": "none (in-process, mock platform client)",
     "data_ready": true,
-    "result": "untested"
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
   }
 ]
