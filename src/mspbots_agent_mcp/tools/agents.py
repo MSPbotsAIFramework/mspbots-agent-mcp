@@ -742,8 +742,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             list[str] | None,
             Field(
                 description=(
-                    "User ids of the tenant who own the agent. Required by tenants/"
-                    "environments that enforce owner assignment; omit otherwise."
+                    "User ids of the tenant who own the agent. Optional when you are "
+                    "signed in as a person (you become the owner and creator); required "
+                    "when connected with the workspace key alone."
                 )
             ),
         ] = None,
