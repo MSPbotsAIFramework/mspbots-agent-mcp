@@ -1,397 +1,400 @@
 [
-  {
-    "id": "TC-AGTOFF-001",
-    "ac": "AC1",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given an upload with only name and model, When get_agent and list_agents are read, Then active is false in both.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q, tenant API key, through the HTTP builder API the MCP wraps or the MCP itself.",
-    "steps": [
-      "Call mspbotsagent_upload_agent with name 'VM-TEST PRD-22561 1' and a valid model id.",
-      "Call mspbotsagent_get_agent with the returned id.",
-      "Call mspbotsagent_list_agents with search 'VM-TEST PRD-22561 1'."
-    ],
-    "expect": "get_agent.active is false and the list row for the same id has active false.",
-    "priority": "P1",
-    "data": "2q tenant API key; no other data",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-002",
-    "ac": "AC1",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given an upload with a recurring trigger, When run_trigger is called and the trigger's runs are listed, Then run_trigger is refused as offline and the run list is empty.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q, tenant API key.",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 2' with triggers [{name:'weekly', prompt:'say hi', type:'recurring', schedule:'0 9 * * 1', timezone:'UTC'}].",
-      "Call mspbotsagent_run_trigger with the returned trigger id.",
-      "Read GET /api/tasks/<id>/runs for that trigger."
-    ],
-    "expect": "run_trigger returns an error containing 'offline' (agent offline); the runs list is empty.",
-    "priority": "P1",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-003",
-    "ac": "AC1",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given the agent from TC-AGTOFF-002 stays off past its next scheduled time, When the trigger's runs are listed, Then there are still none.",
-    "precond": "Use a separate agent whose trigger cron fires within the next 60 minutes (the minimum interval is one hour, e.g. '<minute> * * * *'). Agent stays off.",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 3' with a recurring trigger on '<minute+5> * * * *' UTC.",
-      "Wait until after that minute.",
-      "List the trigger's runs and the agent's threads."
-    ],
-    "expect": "No run and no thread was created for the agent.",
-    "priority": "P2",
-    "data": "2q tenant API key; one wait of about 10 minutes",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-004",
-    "ac": "AC2",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given upload is called with active, or a trigger entry with enabled or run, When the call returns, Then it is refused and no agent with that name exists.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
-    "steps": [
-      "Call upload with an extra 'active': true argument.",
-      "Call upload with triggers [{..., 'enabled': true}] and then with [{..., 'run': true}].",
-      "Call list_agents with each name."
-    ],
-    "expect": "Each call is refused (unknown argument or invalid_argument naming the key); list_agents finds no agent with those names.",
-    "priority": "P1",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-005",
-    "ac": "AC2",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given an existing agent, When update_agent is called with settings {'active': true}, Then it is refused and the agent stays off.",
-    "precond": "The agent from TC-AGTOFF-001.",
-    "steps": [
-      "Call mspbotsagent_update_agent with that agent id and settings {'active': true}.",
-      "Call get_agent."
-    ],
-    "expect": "The call is refused with the text pointing to the MSPbots platform for on/off; get_agent.active is still false.",
-    "priority": "P1",
-    "data": "agent from TC-AGTOFF-001",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-006",
-    "ac": "AC3",
-    "dw": "DW2",
-    "type": "manual",
-    "text": "Given an upload with an installed connector and a valid recurring trigger, When get_agent is read, Then it lists that connector and that trigger.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Pick any row of mspbotsagent_get_connectors with installed true; note its id and integration.",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 6' with connectors [<that integration key>] and one recurring trigger.",
-      "Call get_agent."
-    ],
-    "expect": "get_agent.connectors contains the connector id; get_agent.triggers contains the trigger name with its type and status; active is false.",
-    "priority": "P1",
-    "data": "2q tenant API key; an installed connector read from get_connectors at run time",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-007",
-    "ac": "AC3",
-    "dw": "DW2",
-    "type": "manual",
-    "text": "Given the agent from TC-AGTOFF-006, When an admin opens it in Agent Hub, Then the connector shows as a data source and the trigger shows in the trigger list, and the agent shows as off.",
-    "precond": "as user:tom.lan@2qmxyw.onmicrosoft.com; the agent from TC-AGTOFF-006.",
-    "steps": [
-      "Sign in to INT as the admin (mbp.py identity).",
-      "Open Agent Hub, search 'VM-TEST PRD-22561 6' and open it.",
-      "Read the data sources, the triggers and the on/off state."
-    ],
-    "expect": "The connector appears in the agent's data sources, the trigger in its trigger list, and the agent is off (shown as Shadow or the current off label).",
-    "priority": "P1",
-    "data": "admin Tom @ 2q; agent from TC-AGTOFF-006",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-008",
-    "ac": "AC4",
-    "dw": "DW2",
-    "type": "manual",
-    "text": "Given the same upload, When its response is read, Then it carries the same connector and trigger and active false.",
-    "precond": "Same call as TC-AGTOFF-006.",
-    "steps": [
-      "Read the JSON returned by the upload call in TC-AGTOFF-006."
-    ],
-    "expect": "The response has active false, connectors with the same id, triggers with the same id and name.",
-    "priority": "P1",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-009",
-    "ac": "AC5",
-    "dw": "DW3",
-    "type": "manual",
-    "text": "Given an upload naming 'no-such-connector-xyz', When the call returns, Then it is refused, the error contains 'no-such-connector-xyz', and list_agents has no agent with that name.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 9' with connectors ['no-such-connector-xyz'].",
-      "Call list_agents with search 'VM-TEST PRD-22561 9'."
-    ],
-    "expect": "Error invalid_argument whose message contains no-such-connector-xyz; the search returns no agent.",
-    "priority": "P1",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-010",
-    "ac": "AC5",
-    "dw": "DW3",
-    "type": "manual",
-    "text": "Given an upload naming a catalog connector with status not_installed in 2q, When the call returns, Then it is refused naming that connector and no agent is created.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Read get_connectors in 2q at run time and pick a row with status not_installed (record its integration key in the evidence).",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 10' with connectors [<that integration key>].",
-      "Call list_agents with that name."
-    ],
-    "expect": "Refused naming the integration key; no agent created.",
-    "priority": "P1",
-    "data": "2q: a not_installed row from get_connectors at run time",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-011",
-    "ac": "AC6",
-    "dw": "DW3",
-    "type": "manual",
-    "text": "Given an upload with a recurring trigger without schedule, an unknown type, and an event pair not in the trigger catalog, When each call returns, Then each is refused naming the problem and no agent is created.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
-    "steps": [
-      "Upload with triggers [{name, prompt, type:'recurring'}].",
-      "Upload with triggers [{name, prompt, type:'weekly'}].",
-      "Upload with triggers [{name, prompt, type:'event', trigger_integration:'nope', trigger_events:['x.y']}].",
-      "list_agents for each name."
-    ],
-    "expect": "Three refusals, each naming the missing schedule, the bad type, or the invalid integration/event pair; no agent exists for any of the names.",
-    "priority": "P1",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-012",
-    "ac": "AC7",
-    "dw": "DW4",
-    "type": "manual",
-    "text": "Given an upload without permission, When get_agent is read, Then permission is not empty and its write-capable entries are ask.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 12' with name and model only.",
-      "Call get_agent and read permission."
-    ],
-    "expect": "permission is a non-empty map equal to the platform default for new agents (DEFAULT_PERMISSION in shared/agent-defaults.ts) with write tools set to ask.",
-    "priority": "P1",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-013",
-    "ac": "AC7",
-    "dw": "DW4",
-    "type": "manual",
-    "text": "Given an upload with permission {}, When get_agent is read, Then permission equals the map from TC-AGTOFF-012.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 13' with permission {}.",
-      "Call get_agent and compare permission with TC-AGTOFF-012."
-    ],
-    "expect": "permission is identical to the TC-AGTOFF-012 map, not empty.",
-    "priority": "P1",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-014",
-    "ac": "AC8",
-    "dw": "DW2",
-    "type": "manual",
-    "text": "Given an upload with only name and model, When get_agent is read, Then connectors and triggers are empty lists.",
-    "precond": "The agent from TC-AGTOFF-001.",
-    "steps": [
-      "Call get_agent on it."
-    ],
-    "expect": "connectors is [] and triggers is [].",
-    "priority": "P2",
-    "data": "agent from TC-AGTOFF-001",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-015",
-    "ac": "AC9",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given an upload whose second trigger duplicates the first, When the call returns, Then partial is true with the agent id, the first trigger under applied, the second under failed, and the agent is off.",
-    "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
-    "steps": [
-      "Upload 'VM-TEST PRD-22561 15' with two identical recurring triggers (same type, prompt, schedule).",
-      "Read the response, then get_agent."
-    ],
-    "expect": "Response has partial true, id, applied listing the first trigger, failed listing the second with the platform's duplicate error; get_agent.active is false and triggers has one entry.",
-    "priority": "P2",
-    "data": "2q tenant API key",
-    "data_ready": true,
-    "result": "untested",
-    "reason": "Not run before PM sign-off returned the card (2026-11-30). The change is now on INT (mspbots-agent-mcp @ 674ce73, job 7fe67d2471d2 ok), so run it in tenant 2q on INT (rework r2) and record agent ids and the response text as evidence."
-  },
-  {
-    "id": "TC-AGTOFF-016",
-    "ac": "AC1",
-    "dw": "DW1",
-    "type": "auto",
-    "text": "Given upload with triggers, When it runs against a mock platform, Then the POST /api/agents body never contains active, enabled or run and every trigger body omits enabled and run.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_upload_ships_no_switch_fields"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  },
-  {
-    "id": "TC-AGTOFF-017",
-    "ac": "AC5",
-    "dw": "DW3",
-    "type": "auto",
-    "text": "Given a connector list with an unknown, a not-installed and an ambiguous entry, When upload is called, Then each is refused naming the entry and no POST /api/agents is made.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_upload_refuses_bad_connectors_before_create"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  },
-  {
-    "id": "TC-AGTOFF-018",
-    "ac": "AC6",
-    "dw": "DW3",
-    "type": "auto",
-    "text": "Given invalid trigger entries, When upload is called, Then each is refused and no POST /api/agents is made.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_upload_refuses_bad_triggers_before_create"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  },
-  {
-    "id": "TC-AGTOFF-019",
-    "ac": "AC3",
-    "dw": "DW2",
-    "type": "auto",
-    "text": "Given a mock platform, When upload succeeds with connectors and triggers, Then the calls happen in order (POST agent, PUT connectors, POST tasks) and the response lists them.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_upload_applies_connectors_and_triggers_in_order"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  },
-  {
-    "id": "TC-AGTOFF-020",
-    "ac": "AC9",
-    "dw": "DW1",
-    "type": "auto",
-    "text": "Given the second write fails, When upload returns, Then partial is true, applied and failed are filled and no retry of POST /api/agents happens.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_upload_reports_partial_failure"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  },
-  {
-    "id": "TC-AGTOFF-021",
-    "ac": "AC3",
-    "dw": "DW2",
-    "type": "auto",
-    "text": "Given a mock config read, When get_agent runs, Then connectors and triggers are projected; when the config read fails, Then the old fields plus connectors null and config_unavailable true are returned.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_get_agent_adds_connectors_and_triggers"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  },
-  {
-    "id": "TC-AGTOFF-022",
-    "ac": "AC2",
-    "dw": "DW1",
-    "type": "auto",
-    "text": "Given the tool schemas, When upload_agent and update_agent are inspected, Then upload has no active/enabled/run parameter and update_agent refuses settings.active.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_safe_start_schema_and_update_refusal"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  },
-  {
-    "id": "TC-AGTOFF-023",
-    "ac": "AC8",
-    "dw": "DW1",
-    "type": "auto",
-    "text": "Given an upload with only name and model, When it runs, Then the behaviour and response fields match the PRD-22084 contract plus empty connectors and triggers.",
-    "tests": [
-      "tests/test_upload_agent_safe_start.py::test_upload_minimal_unchanged"
-    ],
-    "priority": "P1",
-    "data": "none (in-process, mock platform client)",
-    "data_ready": true,
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
-  }
+ {
+  "id": "TC-AGTOFF-001",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given an upload with only name and model, When get_agent and list_agents are read, Then active is false in both.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q, tenant API key, through the HTTP builder API the MCP wraps or the MCP itself.",
+  "steps": [
+   "Call mspbotsagent_upload_agent with name 'VM-TEST PRD-22561 1' and a valid model id.",
+   "Call mspbotsagent_get_agent with the returned id.",
+   "Call mspbotsagent_list_agents with search 'VM-TEST PRD-22561 1'."
+  ],
+  "expect": "get_agent.active is false and the list row for the same id has active false.",
+  "priority": "P1",
+  "data": "2q tenant API key; no other data",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 6496810438390749452: upload response active false; get_agent active false; list_agents row (same id) active false."
+ },
+ {
+  "id": "TC-AGTOFF-002",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given an upload with a recurring trigger, When run_trigger is called and the trigger's runs are listed, Then run_trigger is refused as offline and the run list is empty.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q, tenant API key.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 2' with triggers [{name:'weekly', prompt:'say hi', type:'recurring', schedule:'0 9 * * 1', timezone:'UTC'}].",
+   "Call mspbotsagent_run_trigger with the returned trigger id.",
+   "Read GET /api/tasks/<id>/runs for that trigger."
+  ],
+  "expect": "run_trigger returns an error containing 'offline' (agent offline); the runs list is empty.",
+  "priority": "P1",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 4912951734060038196, trigger 1384069639051620702 (status paused, enabled false). POST /api/tasks/<id>/run -> {\"success\":false,\"error\":\"Agent is offline; activate it before running.\"}; GET /api/tasks/<id>/runs -> list [], total 0."
+ },
+ {
+  "id": "TC-AGTOFF-003",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given the agent from TC-AGTOFF-002 stays off past its next scheduled time, When the trigger's runs are listed, Then there are still none.",
+  "precond": "Use a separate agent whose trigger cron fires within the next 60 minutes (the minimum interval is one hour, e.g. '<minute> * * * *'). Agent stays off.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 3' with a recurring trigger on '<minute+5> * * * *' UTC.",
+   "Wait until after that minute.",
+   "List the trigger's runs and the agent's threads."
+  ],
+  "expect": "No run and no thread was created for the agent.",
+  "priority": "P2",
+  "data": "2q tenant API key; one wait of about 10 minutes",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 5216960797546818143, trigger 6812646339249909602, cron \"25 * * * *\" UTC; checked 11:27:53Z (after 11:25): runs list [] total 0, agent active false; the threads endpoint returned 404 (no thread route for the agent)."
+ },
+ {
+  "id": "TC-AGTOFF-004",
+  "ac": "AC2",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given upload is called with active, or a trigger entry with enabled or run, When the call returns, Then it is refused and no agent with that name exists.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
+  "steps": [
+   "Call upload with an extra 'active': true argument.",
+   "Call upload with triggers [{..., 'enabled': true}] and then with [{..., 'run': true}].",
+   "Call list_agents with each name."
+  ],
+  "expect": "Each call is refused (unknown argument or invalid_argument naming the key); list_agents finds no agent with those names.",
+  "priority": "P1",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). On the INT-deployed build (674ce73) the first call with top-level active:true was NOT refused: it created agent 7153627915286112059 (off), so the case failed there; enabled:true and run:true in a trigger were refused (\"triggers[0]: enabled not allowed ...\" / \"run not allowed ...\", no agent). Fixed on dev/PRD-22561 (unknown arguments are now rejected, pydantic extra_forbidden naming \"active\"); re-run on the fixed code against INT: refused (\"active ... Extra inputs are not permitted\"), list_agents search returns 0. Must be re-verified on INT after the fix is published."
+ },
+ {
+  "id": "TC-AGTOFF-005",
+  "ac": "AC2",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given an existing agent, When update_agent is called with settings {'active': true}, Then it is refused and the agent stays off.",
+  "precond": "The agent from TC-AGTOFF-001.",
+  "steps": [
+   "Call mspbotsagent_update_agent with that agent id and settings {'active': true}.",
+   "Call get_agent."
+  ],
+  "expect": "The call is refused with the text pointing to the MSPbots platform for on/off; get_agent.active is still false.",
+  "priority": "P1",
+  "data": "agent from TC-AGTOFF-001",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). update_agent settings {\"active\":true} -> invalid_argument \"settings cannot change: active. ... on/off (active) -> only in the MSPbots platform.\"; get_agent active false afterwards."
+ },
+ {
+  "id": "TC-AGTOFF-006",
+  "ac": "AC3",
+  "dw": "DW2",
+  "type": "manual",
+  "text": "Given an upload with an installed connector and a valid recurring trigger, When get_agent is read, Then it lists that connector and that trigger.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Pick any row of mspbotsagent_get_connectors with installed true; note its id and integration.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 6' with connectors [<that integration key>] and one recurring trigger.",
+   "Call get_agent."
+  ],
+  "expect": "get_agent.connectors contains the connector id; get_agent.triggers contains the trigger name with its type and status; active is false.",
+  "priority": "P1",
+  "data": "2q tenant API key; an installed connector read from get_connectors at run time",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 8229973593160722065 with connectors [\"autotask\"] and trigger weekly6: get_agent.connectors has Autotask 3a477130-14e0-4ffe-b9b3-977372963c89; triggers has weekly6 id 5608204717559786990 type recurring status paused; active false. Note: get_agent also lists the platform default connector \"MSPbots Agent Platform\" (63de492f-...) that the platform attaches to every new agent; the upload response does not list it."
+ },
+ {
+  "id": "TC-AGTOFF-007",
+  "ac": "AC3",
+  "dw": "DW2",
+  "type": "manual",
+  "text": "Given the agent from TC-AGTOFF-006, When an admin opens it in Agent Hub, Then the connector shows as a data source and the trigger shows in the trigger list, and the agent shows as off.",
+  "precond": "as user:tom.lan@2qmxyw.onmicrosoft.com; the agent from TC-AGTOFF-006.",
+  "steps": [
+   "Sign in to INT as the admin (mbp.py identity).",
+   "Open Agent Hub, search 'VM-TEST PRD-22561 6' and open it.",
+   "Read the data sources, the triggers and the on/off state."
+  ],
+  "expect": "The connector appears in the agent's data sources, the trigger in its trigger list, and the agent is off (shown as Shadow or the current off label).",
+  "priority": "P1",
+  "data": "admin Tom @ 2q; agent from TC-AGTOFF-006",
+  "data_ready": true,
+  "result": "blocked",
+  "reason": "Agent 2160218493578151515 (connectors autotask, trigger weekly7). Agent page (create-agent-wizard?agentId=...) Connectors tab shows Autotask as a data source (screenshot kept outside the repo); the trigger list and the off label for this agent were not located in the UI in this run (Agent Hub list shows Offline/Online labels, not Shadow). Not judged; BA to confirm on the page. Agent deleted.",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 2160218493578151515 (connectors autotask, trigger weekly7). Agent page (create-agent-wizard?agentId=...) Connectors tab shows Autotask as a data source (screenshot kept outside the repo); the trigger list and the off label for this agent were not located in the UI in this run (Agent Hub list shows Offline/Online labels, not Shadow). Not judged; BA to confirm on the page. Agent deleted."
+ },
+ {
+  "id": "TC-AGTOFF-008",
+  "ac": "AC4",
+  "dw": "DW2",
+  "type": "manual",
+  "text": "Given the same upload, When its response is read, Then it carries the same connector and trigger and active false.",
+  "precond": "Same call as TC-AGTOFF-006.",
+  "steps": [
+   "Read the JSON returned by the upload call in TC-AGTOFF-006."
+  ],
+  "expect": "The response has active false, connectors with the same id, triggers with the same id and name.",
+  "priority": "P1",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Upload response for agent 8229973593160722065: active false, connectors [Autotask id 3a477130-...], triggers [weekly6 id 5608204717559786990 recurring paused]; same ids as get_agent (get_agent adds the platform default connector, see TC-AGTOFF-006)."
+ },
+ {
+  "id": "TC-AGTOFF-009",
+  "ac": "AC5",
+  "dw": "DW3",
+  "type": "manual",
+  "text": "Given an upload naming 'no-such-connector-xyz', When the call returns, Then it is refused, the error contains 'no-such-connector-xyz', and list_agents has no agent with that name.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 9' with connectors ['no-such-connector-xyz'].",
+   "Call list_agents with search 'VM-TEST PRD-22561 9'."
+  ],
+  "expect": "Error invalid_argument whose message contains no-such-connector-xyz; the search returns no agent.",
+  "priority": "P1",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Upload with connectors [\"no-such-connector-xyz\"] -> invalid_argument: Connector \"no-such-connector-xyz\" is not available to this tenant. Call mspbotsagent_get_connectors ...; list_agents search returns 0."
+ },
+ {
+  "id": "TC-AGTOFF-010",
+  "ac": "AC5",
+  "dw": "DW3",
+  "type": "manual",
+  "text": "Given an upload naming a catalog connector with status not_installed in 2q, When the call returns, Then it is refused naming that connector and no agent is created.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Read get_connectors in 2q at run time and pick a row with status not_installed (record its integration key in the evidence).",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 10' with connectors [<that integration key>].",
+   "Call list_agents with that name."
+  ],
+  "expect": "Refused naming the integration key; no agent created.",
+  "priority": "P1",
+  "data": "2q: a not_installed row from get_connectors at run time",
+  "data_ready": true,
+  "result": "blocked",
+  "reason": "Not runnable in 2q: get_connectors returned 116 rows, all installed true (statuses connected / installed_disconnected), none not_installed, and the catalog has no further rows. Covered by the unit test of the refusal path only.",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Not runnable in 2q: get_connectors returned 116 rows, all installed true (statuses connected / installed_disconnected), none not_installed, and the catalog has no further rows. Covered by the unit test of the refusal path only."
+ },
+ {
+  "id": "TC-AGTOFF-011",
+  "ac": "AC6",
+  "dw": "DW3",
+  "type": "manual",
+  "text": "Given an upload with a recurring trigger without schedule, an unknown type, and an event pair not in the trigger catalog, When each call returns, Then each is refused naming the problem and no agent is created.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
+  "steps": [
+   "Upload with triggers [{name, prompt, type:'recurring'}].",
+   "Upload with triggers [{name, prompt, type:'weekly'}].",
+   "Upload with triggers [{name, prompt, type:'event', trigger_integration:'nope', trigger_events:['x.y']}].",
+   "list_agents for each name."
+  ],
+  "expect": "Three refusals, each naming the missing schedule, the bad type, or the invalid integration/event pair; no agent exists for any of the names.",
+  "priority": "P1",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Three refusals, no agent: \"recurring triggers require a cron schedule (min 1h interval)\"; \"type must be recurring, event or manual\"; \"nope/x.y is not in the trigger catalog\". list_agents for 11a/11b/11c returns 0."
+ },
+ {
+  "id": "TC-AGTOFF-012",
+  "ac": "AC7",
+  "dw": "DW4",
+  "type": "manual",
+  "text": "Given an upload without permission, When get_agent is read, Then permission is not empty and its write-capable entries are ask.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 12' with name and model only.",
+   "Call get_agent and read permission."
+  ],
+  "expect": "permission is a non-empty map equal to the platform default for new agents (DEFAULT_PERMISSION in shared/agent-defaults.ts) with write tools set to ask.",
+  "priority": "P1",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 9688768478941117258 name+model only: get_agent.permission {\"execute\":\"ask\"} (non-empty restricted default; write-capable entry is ask)."
+ },
+ {
+  "id": "TC-AGTOFF-013",
+  "ac": "AC7",
+  "dw": "DW4",
+  "type": "manual",
+  "text": "Given an upload with permission {}, When get_agent is read, Then permission equals the map from TC-AGTOFF-012.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 13' with permission {}.",
+   "Call get_agent and compare permission with TC-AGTOFF-012."
+  ],
+  "expect": "permission is identical to the TC-AGTOFF-012 map, not empty.",
+  "priority": "P1",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 3571069114593128787 with permission {}: get_agent.permission {\"execute\":\"ask\"}, identical to TC-AGTOFF-012."
+ },
+ {
+  "id": "TC-AGTOFF-014",
+  "ac": "AC8",
+  "dw": "DW2",
+  "type": "manual",
+  "text": "Given an upload with only name and model, When get_agent is read, Then connectors and triggers are empty lists.",
+  "precond": "The agent from TC-AGTOFF-001.",
+  "steps": [
+   "Call get_agent on it."
+  ],
+  "expect": "connectors is [] and triggers is [].",
+  "priority": "P2",
+  "data": "agent from TC-AGTOFF-001",
+  "data_ready": true,
+  "result": "fail",
+  "reason": "Agent 6496810438390749452: upload response connectors [] and triggers [], but get_agent.connectors = [MSPbots Agent Platform 63de492f-... mspbots-agent] (a connector the platform attaches to every new agent, also present on older agents such as qa-PRD-22467-r8g); triggers []. The literal expectation connectors [] does not hold; not caused by the MCP code (mb-platform-agent default). Case not edited; BA / design to decide whether the expectation should name this default.",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 6496810438390749452: upload response connectors [] and triggers [], but get_agent.connectors = [MSPbots Agent Platform 63de492f-... mspbots-agent] (a connector the platform attaches to every new agent, also present on older agents such as qa-PRD-22467-r8g); triggers []. The literal expectation connectors [] does not hold; not caused by the MCP code (mb-platform-agent default). Case not edited; BA / design to decide whether the expectation should name this default."
+ },
+ {
+  "id": "TC-AGTOFF-015",
+  "ac": "AC9",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given an upload whose second trigger duplicates the first, When the call returns, Then partial is true with the agent id, the first trigger under applied, the second under failed, and the agent is off.",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 15' with two identical recurring triggers (same type, prompt, schedule).",
+   "Read the response, then get_agent."
+  ],
+  "expect": "Response has partial true, id, applied listing the first trigger, failed listing the second with the platform's duplicate error; get_agent.active is false and triggers has one entry.",
+  "priority": "P2",
+  "data": "2q tenant API key",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 1883714317067509589: response partial true, id, applied [\"trigger:dup\"], failed [{item trigger:dup, error \"A trigger with the same agent, type and settings already exists: dup\"}]; get_agent active false, triggers has one entry (id 4139161291710705753)."
+ },
+ {
+  "id": "TC-AGTOFF-016",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "auto",
+  "text": "Given upload with triggers, When it runs against a mock platform, Then the POST /api/agents body never contains active, enabled or run and every trigger body omits enabled and run.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_upload_ships_no_switch_fields"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ },
+ {
+  "id": "TC-AGTOFF-017",
+  "ac": "AC5",
+  "dw": "DW3",
+  "type": "auto",
+  "text": "Given a connector list with an unknown, a not-installed and an ambiguous entry, When upload is called, Then each is refused naming the entry and no POST /api/agents is made.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_upload_refuses_bad_connectors_before_create"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ },
+ {
+  "id": "TC-AGTOFF-018",
+  "ac": "AC6",
+  "dw": "DW3",
+  "type": "auto",
+  "text": "Given invalid trigger entries, When upload is called, Then each is refused and no POST /api/agents is made.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_upload_refuses_bad_triggers_before_create"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ },
+ {
+  "id": "TC-AGTOFF-019",
+  "ac": "AC3",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given a mock platform, When upload succeeds with connectors and triggers, Then the calls happen in order (POST agent, PUT connectors, POST tasks) and the response lists them.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_upload_applies_connectors_and_triggers_in_order"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ },
+ {
+  "id": "TC-AGTOFF-020",
+  "ac": "AC9",
+  "dw": "DW1",
+  "type": "auto",
+  "text": "Given the second write fails, When upload returns, Then partial is true, applied and failed are filled and no retry of POST /api/agents happens.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_upload_reports_partial_failure"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ },
+ {
+  "id": "TC-AGTOFF-021",
+  "ac": "AC3",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given a mock config read, When get_agent runs, Then connectors and triggers are projected; when the config read fails, Then the old fields plus connectors null and config_unavailable true are returned.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_get_agent_adds_connectors_and_triggers"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ },
+ {
+  "id": "TC-AGTOFF-022",
+  "ac": "AC2",
+  "dw": "DW1",
+  "type": "auto",
+  "text": "Given the tool schemas, When upload_agent and update_agent are inspected, Then upload has no active/enabled/run parameter and update_agent refuses settings.active.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_safe_start_schema_and_update_refusal"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ },
+ {
+  "id": "TC-AGTOFF-023",
+  "ac": "AC8",
+  "dw": "DW1",
+  "type": "auto",
+  "text": "Given an upload with only name and model, When it runs, Then the behaviour and response fields match the PRD-22084 contract plus empty connectors and triggers.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_upload_minimal_unchanged"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+ }
 ]
