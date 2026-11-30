@@ -1,5 +1,7 @@
 # PRD-22561 · Code review
 
+Status: frozen @ 6c9a84d
+
 ## Round 1 · 2026-11-30 · reviewed dev/PRD-22561 70847f3 (base 80e1060)
 
 Verdict: approved
