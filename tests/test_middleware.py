@@ -256,3 +256,61 @@ def test_absent_run_origin_header_does_not_401_and_omits_x_run_origin(monkeypatc
 
     client_obj = AgentClient("dummy-token", "https://agent.mspbots.ai", "dummy-tenant", "")
     assert "X-Run-Origin" not in client_obj._headers()
+
+
+def _run_through_middleware(extra_headers):
+    # Drives GatewayTokenMiddleware once and returns the headers the outgoing AgentClient would send.
+    import asyncio
+
+    from mspbots_agent_mcp.server import GatewayTokenMiddleware
+
+    settings = Settings()
+    seen = {}
+
+    async def fake_app(scope, receive, send):
+        seen["headers"] = get_client_from_context(settings)._headers()
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    middleware = GatewayTokenMiddleware(fake_app, settings)
+
+    async def run():
+        scope = {
+            "type": "http",
+            "path": "/mcp",
+            "headers": [
+                (b"x-api-key", b"test-token-123"),
+                (b"x-msp-tenant-id", b"tenant-abc"),
+                (b"x-msp-host", b"https://agent.mspbots.ai"),
+                *extra_headers,
+            ],
+        }
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message):
+            pass
+
+        await middleware(scope, receive, send)
+
+    asyncio.run(run())
+    return seen["headers"]
+
+
+def test_user_id_header_is_forwarded_as_x_acting_user_id():
+    # PRD-22560: the Connector's signed-in person (x-user-id from the hub) reaches the Agent API.
+    headers = _run_through_middleware([(b"x-user-id", b" user-lan ")])
+    assert headers["X-Acting-User-Id"] == "user-lan"
+    assert headers["X-API-Key"] == "test-token-123"
+
+
+def test_absent_user_id_header_is_not_a_401_and_sends_no_acting_user():
+    # A caller with no person (scripts, CLI, tenant key alone) behaves exactly as before.
+    headers = _run_through_middleware([])
+    assert "X-Acting-User-Id" not in headers
+
+
+def test_acting_user_does_not_leak_into_the_next_request():
+    _run_through_middleware([(b"x-user-id", b"user-lan")])
+    assert "X-Acting-User-Id" not in _run_through_middleware([])
