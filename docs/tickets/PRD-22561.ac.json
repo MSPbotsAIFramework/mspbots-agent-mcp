@@ -16,7 +16,9 @@
   "data": "2q tenant API key; no other data",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 6496810438390749452: upload response active false; get_agent active false; list_agents row (same id) active false."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Agent 1729348333624253306 ('VM-TEST PRD-22561 1', name+model only): upload response active false; get_agent active false; list_agents search 'VM-TEST PRD-22561 1' -> total 1, row id 1729348333624253306 active false. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-002",
@@ -35,7 +37,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 4912951734060038196, trigger 1384069639051620702 (status paused, enabled false). POST /api/tasks/<id>/run -> {\"success\":false,\"error\":\"Agent is offline; activate it before running.\"}; GET /api/tasks/<id>/runs -> list [], total 0."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Agent 8264831004691808840 with recurring trigger 'weekly' id 9696638797543789080 (status paused, enabled false). The MCP has no run_trigger tool, so the run was asked through the builder HTTP API as admin: POST /api/tasks/9696638797543789080/run -> {\"success\":false,\"error\":\"Agent is offline; activate it before running.\"}; GET /api/tasks/9696638797543789080/runs -> list [], total 0. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-003",
@@ -54,7 +58,9 @@
   "data": "2q tenant API key; one wait of about 10 minutes",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 5216960797546818143, trigger 6812646339249909602, cron \"25 * * * *\" UTC; checked 11:27:53Z (after 11:25): runs list [] total 0, agent active false; the threads endpoint returned 404 (no thread route for the agent)."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Agent 0570636188805426805, trigger 'hourly3' id 4237823533946700041, schedule '31 * * * *' UTC, uploaded 14:25:24Z, agent off. Read at 14:35:13Z (4 min after the 14:31 fire time): GET /api/tasks/4237823533946700041/runs total 0; GET /api/agents/0570636188805426805/runs total 0 (no run, no thread). Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-004",
@@ -73,7 +79,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). On the INT-deployed build (674ce73) the first call with top-level active:true was NOT refused: it created agent 7153627915286112059 (off), so the case failed there; enabled:true and run:true in a trigger were refused (\"triggers[0]: enabled not allowed ...\" / \"run not allowed ...\", no agent). Fixed on dev/PRD-22561 (unknown arguments are now rejected, pydantic extra_forbidden naming \"active\"); re-run on the fixed code against INT: refused (\"active ... Extra inputs are not permitted\"), list_agents search returns 0. Must be re-verified on INT after the fix is published."
+  "notes": "r2 result (2026-11-30, before the last publish): pass. r3: run this case through the INT-deployed MCP (main 1d3bf86 or later on INT), not only the branch code pointed at the INT API. Rework r3 feedback: comment 1600390000180120 ([PM SIGN-OFF] 2026-11-30 13:36Z) item 2.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path B (tenant key): SOP-author builder chat of a throwaway SOP 1138 (thread 33161eb6-8c02-4f68-a5b2-29751fb28870, x-run-origin build) calling the INT-deployed connector 'MSPbots Agent Platform' (mspbots-agent), which the platform credentials with the tenant key; API-key caller confirmed by the deployed MCP's refusal 'owners is required for API key callers and must list users of this tenant' on a call without owners. Deployed build is main 1d3bf86 or later (undeclared 'active' refused with extra_forbidden) and before r3 (its upload response has no system_connectors field). Three upload calls through the deployed MCP: (A) extra active=true -> 'Error executing tool mspbotsagent_upload_agent: 1 validation error for mspbotsagent_upload_agentArguments active Extra inputs are not permitted [type=extra_forbidden]'; (B) trigger with enabled:true -> invalid_argument 'triggers[0]: enabled not allowed. A trigger entry takes only expires_in_days, name, prompt, schedule, timezone, trigger_events, trigger_integration, type; ...'; (C) trigger with run:true -> invalid_argument 'triggers[0]: run not allowed. ...'. Then list_agents search 'VM-TEST PRD-22561 4' -> total 0. The same three refusals and empty searches for names 4a/4b/4c on path A (branch code). Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-005",
@@ -91,7 +99,9 @@
   "data": "agent from TC-AGTOFF-001",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). update_agent settings {\"active\":true} -> invalid_argument \"settings cannot change: active. ... on/off (active) -> only in the MSPbots platform.\"; get_agent active false afterwards."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). update_agent on agent 1729348333624253306 with settings {'active': true} -> invalid_argument 'settings cannot change: active. Allowed: allowReply, askMemory, ... toolCallLimit. Use instead: on/off (active) -> only in the MSPbots platform.'; get_agent afterwards active false. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-006",
@@ -109,7 +119,9 @@
   "data": "2q tenant API key; an installed connector read from get_connectors at run time",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 8229973593160722065 with connectors [\"autotask\"] and trigger weekly6: get_agent.connectors has Autotask 3a477130-14e0-4ffe-b9b3-977372963c89; triggers has weekly6 id 5608204717559786990 type recurring status paused; active false. Note: get_agent also lists the platform default connector \"MSPbots Agent Platform\" (63de492f-...) that the platform attaches to every new agent; the upload response does not list it."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Installed connector picked from get_connectors: Autotask, id 3a477130-14e0-4ffe-b9b3-977372963c89, integration autotask (status connected). Agent 2165055962055821448 uploaded with connectors ['autotask'] and trigger 'weekly6' ('0 9 * * 1' UTC). get_agent: active false; connectors [{id 3a477130-14e0-4ffe-b9b3-977372963c89, Autotask, autotask}]; triggers [{id 5043460084063841629, weekly6, type recurring, status paused}]. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-007",
@@ -117,19 +129,22 @@
   "dw": "DW2",
   "type": "manual",
   "text": "Given the agent from TC-AGTOFF-006, When an admin opens it in Agent Hub, Then the connector shows as a data source and the trigger shows in the trigger list, and the agent shows as off.",
-  "precond": "as user:tom.lan@2qmxyw.onmicrosoft.com; the agent from TC-AGTOFF-006.",
+  "precond": "as user:tom.lan@2qmxyw.onmicrosoft.com in 2q. The agent must be uploaded with the tenant key, i.e. through the MCP (the deployed INT connector 'MSPbots Agent Platform', for example from a chat with any 2q agent, or the INT MCP endpoint with the tenant key): only an upload made with the tenant key gets an Agent Hub entry. An agent uploaded with a user's Bearer token has no Agent Hub entry and does not count for this case. Upload 'VM-TEST PRD-22561 7' with connectors [<an installed integration key from get_connectors, not mspbots-agent>] and one recurring trigger. Delete the agent afterwards as the admin.",
   "steps": [
    "Sign in to INT as the admin (mbp.py identity).",
-   "Open Agent Hub, search 'VM-TEST PRD-22561 6' and open it.",
-   "Read the data sources, the triggers and the on/off state."
+   "Open Agent Hub (All Agents, /soplibrary), search 'VM-TEST PRD-22561 7'; read the row's Status column.",
+   "Open the row (the agent page /soplibrary/author?sopId=<id>); read the Online/Offline chip after the agent name in the breadcrumb and the on/off switch beside the name.",
+   "Open the Settings tab and read the 'How it starts' section (the trigger list).",
+   "Open the agent's connectors (Connectors tab / Connections) and read the listed data sources."
   ],
   "expect": "The connector appears in the agent's data sources, the trigger in its trigger list, and the agent is off (shown as Shadow or the current off label).",
   "priority": "P1",
-  "data": "admin Tom @ 2q; agent from TC-AGTOFF-006",
+  "data": "admin Tom @ 2q; an agent uploaded through the MCP with the tenant key (made by the case)",
   "data_ready": true,
-  "result": "blocked",
-  "reason": "Agent 2160218493578151515 (connectors autotask, trigger weekly7). Agent page (create-agent-wizard?agentId=...) Connectors tab shows Autotask as a data source (screenshot kept outside the repo); the trigger list and the off label for this agent were not located in the UI in this run (Agent Hub list shows Offline/Online labels, not Shadow). Not judged; BA to confirm on the page. Agent deleted.",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 2160218493578151515 (connectors autotask, trigger weekly7). Agent page (create-agent-wizard?agentId=...) Connectors tab shows Autotask as a data source (screenshot kept outside the repo); the trigger list and the off label for this agent were not located in the UI in this run (Agent Hub list shows Offline/Online labels, not Shadow). Not judged; BA to confirm on the page. Agent deleted."
+  "result": "pass",
+  "notes": "r2 result (2026-11-30, before the last publish): blocked. r2 reason: Agent 2160218493578151515 (connectors autotask, trigger weekly7). Agent page (create-agent-wizard?agentId=...) Connectors tab shows Autotask as a data source (screenshot kept outside the repo); the trigger list and the off label for this agent were not located in the UI in this run (Agent Hub list shows Offline/Online labels, not Shadow). Not judged; BA to confirm on the page. Agent deleted. r3: precondition and steps rewritten (expect unchanged): the r2 run uploaded with an admin Bearer token, which gets no Agent Hub entry (mb-platform-agent service/agent/route.ts:771 creates the SOP shell only for an API-key caller), so the trigger list and the off chip were looked for on the wrong page. Rework r3 feedback: comment 1600390000180120 ([PM SIGN-OFF] 2026-11-30 13:36Z) item 3.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path B (tenant key): SOP-author builder chat of a throwaway SOP 1138 (thread 33161eb6-8c02-4f68-a5b2-29751fb28870, x-run-origin build) calling the INT-deployed connector 'MSPbots Agent Platform' (mspbots-agent), which the platform credentials with the tenant key; API-key caller confirmed by the deployed MCP's refusal 'owners is required for API key callers and must list users of this tenant' on a call without owners. Deployed build is main 1d3bf86 or later (undeclared 'active' refused with extra_forbidden) and before r3 (its upload response has no system_connectors field). Agent 3931504376740643343 'VM-TEST PRD-22561 7' uploaded with owners [Tom ug487qn6bx8k], connectors ['autotask'], trigger 'weekly7' id 8315437876799298935; the upload got SOP shell 1139. As admin Tom in a headless browser (Playwright, session from mbp.py identity): Agent Hub /soplibrary search -> row 'VM-TEST PRD-22561 7 | Offline | Draft | ... | Autotask'. Agent page /soplibrary/author?sopId=1139: breadcrumb 'All Agents > VM-TEST PRD-22561 7 Offline', page text 'Turn the agent on above to run it.'. Settings tab, How it starts: 'Schedule weekly7 Paused Weekly on Monday at 9:00 AM'. Settings tab, Connectors: 'From your organization 1 Autotask'. The off label shown is 'Offline' (current label; no 'Shadow'). Screenshots kept outside the repo. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-008",
@@ -146,7 +161,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Upload response for agent 8229973593160722065: active false, connectors [Autotask id 3a477130-...], triggers [weekly6 id 5608204717559786990 recurring paused]; same ids as get_agent (get_agent adds the platform default connector, see TC-AGTOFF-006)."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Upload response of TC-AGTOFF-006 (agent 2165055962055821448): active false; connectors [{id 3a477130-14e0-4ffe-b9b3-977372963c89, integration autotask, name Autotask, connected true}] (same id as get_agent); triggers [{id 5043460084063841629, name weekly6}] (same id and name as get_agent). Observation, not part of this expectation: the upload response carries system_connectors [] while get_agent lists MSPbots Agent Platform under system_connectors, because the response is built from the uploaded selection, not from a config read. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-009",
@@ -164,7 +181,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Upload with connectors [\"no-such-connector-xyz\"] -> invalid_argument: Connector \"no-such-connector-xyz\" is not available to this tenant. Call mspbotsagent_get_connectors ...; list_agents search returns 0."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Upload 'VM-TEST PRD-22561 9' with connectors ['no-such-connector-xyz'] -> invalid_argument 'Connector \"no-such-connector-xyz\" is not available to this tenant. Call mspbotsagent_get_connectors for the ids and integration keys that are installed.'; list_agents search 'VM-TEST PRD-22561 9' -> total 0. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-010",
@@ -172,18 +191,21 @@
   "dw": "DW3",
   "type": "manual",
   "text": "Given an upload naming a catalog connector with status not_installed in 2q, When the call returns, Then it is refused naming that connector and no agent is created.",
-  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Read get_connectors in 2q at run time and pick a row with status not_installed (record its integration key in the evidence).",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q has no not_installed connector by default (r2: 116 catalog rows, all installed; mspbotsqa.onmicrosoft.com the same), so the case makes one: as admin Tom, on Capabilities > Connectors pick a platform connector that no agent uses (In Use 0, not 'MSPbots Agent Platform' or 'MSPbots Agent Tenant/User') and switch it off for the tenant (the same as POST /api/capabilities/connectors/state {id, enabled:false}); confirm get_connectors now shows it with status not_installed. Switch it back on right after the case and confirm get_connectors shows it installed again; record both reads in the evidence.",
   "steps": [
+   "Switch the chosen platform connector off for 2q as described in the precondition; read get_connectors and note its integration key and status not_installed.",
    "Upload 'VM-TEST PRD-22561 10' with connectors [<that integration key>].",
-   "Call list_agents with that name."
+   "Call list_agents with that name.",
+   "Switch the connector back on; read get_connectors again."
   ],
   "expect": "Refused naming the integration key; no agent created.",
   "priority": "P1",
-  "data": "2q: a not_installed row from get_connectors at run time",
+  "data": "admin Tom @ 2q; one unused platform connector switched off and back on by the case",
   "data_ready": true,
-  "result": "blocked",
-  "reason": "Not runnable in 2q: get_connectors returned 116 rows, all installed true (statuses connected / installed_disconnected), none not_installed, and the catalog has no further rows. Covered by the unit test of the refusal path only.",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Not runnable in 2q: get_connectors returned 116 rows, all installed true (statuses connected / installed_disconnected), none not_installed, and the catalog has no further rows. Covered by the unit test of the refusal path only."
+  "result": "pass",
+  "notes": "r2 result (2026-11-30, before the last publish): blocked. r2 reason: Not runnable in 2q: get_connectors returned 116 rows, all installed true (statuses connected / installed_disconnected), none not_installed, and the catalog has no further rows. Covered by the unit test of the refusal path only. r3: precondition rewritten (expect unchanged): the case now switches an unused connector off itself instead of waiting for a tenant without it. Rework r3 feedback: comment 1600390000180120 ([PM SIGN-OFF] 2026-11-30 13:36Z) item 4.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Connector switched off and on by admin Tom with POST /api/capabilities/connectors/state (admin Bearer): Abnormal Security, id fb3eb816-c696-4b1e-82be-1bceb3cd1176, integration abnormal (In Use 0, not connected). get_connectors before 14:26:09Z: installed true, status installed_disconnected. Switch off -> {success true, enabled false}. get_connectors 14:26:25Z: installed false, status not_installed. Upload 'VM-TEST PRD-22561 10' with connectors ['abnormal'] -> invalid_argument 'Connector \"abnormal\" is in the catalog but not installed for this tenant. Ask an admin to install it, or pick one from mspbotsagent_get_connectors.'; list_agents -> total 0. Switched back on (in a finally block) -> {success true, enabled true}; get_connectors 14:26:48Z: installed true, status installed_disconnected; catalog 116 rows, none disabled. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-011",
@@ -203,7 +225,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Three refusals, no agent: \"recurring triggers require a cron schedule (min 1h interval)\"; \"type must be recurring, event or manual\"; \"nope/x.y is not in the trigger catalog\". list_agents for 11a/11b/11c returns 0."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Three uploads, each refused with invalid_argument: no schedule -> \"triggers[0]: recurring triggers require a cron 'schedule' (min 1h interval).\"; type weekly -> \"triggers[0]: type must be 'recurring', 'event' or 'manual'.\"; event nope/x.y -> 'triggers[0]: nope/x.y is not in the trigger catalog. Call mspbotsagent_get_trigger_catalog for valid combinations.'. list_agents for VM-TEST PRD-22561 11a/11b/11c -> total 0 each. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-012",
@@ -221,7 +245,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 9688768478941117258 name+model only: get_agent.permission {\"execute\":\"ask\"} (non-empty restricted default; write-capable entry is ask)."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Agent 6873265797703410929 (name+model only): get_agent.permission {\"execute\": \"ask\"}, non-empty and equal to DEFAULT_PERMISSION { execute: 'ask' } in mb-platform-agent shared/agent-defaults.ts:75 (release 57bba2c). Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-013",
@@ -239,7 +265,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 3571069114593128787 with permission {}: get_agent.permission {\"execute\":\"ask\"}, identical to TC-AGTOFF-012."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Agent 6835081082815755047 uploaded with permission {}: get_agent.permission {\"execute\": \"ask\"}, identical to TC-AGTOFF-012, not empty. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-014",
@@ -255,9 +283,10 @@
   "priority": "P2",
   "data": "agent from TC-AGTOFF-001",
   "data_ready": true,
-  "result": "fail",
-  "reason": "Agent 6496810438390749452: upload response connectors [] and triggers [], but get_agent.connectors = [MSPbots Agent Platform 63de492f-... mspbots-agent] (a connector the platform attaches to every new agent, also present on older agents such as qa-PRD-22467-r8g); triggers []. The literal expectation connectors [] does not hold; not caused by the MCP code (mb-platform-agent default). Case not edited; BA / design to decide whether the expectation should name this default.",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 6496810438390749452: upload response connectors [] and triggers [], but get_agent.connectors = [MSPbots Agent Platform 63de492f-... mspbots-agent] (a connector the platform attaches to every new agent, also present on older agents such as qa-PRD-22467-r8g); triggers []. The literal expectation connectors [] does not hold; not caused by the MCP code (mb-platform-agent default). Case not edited; BA / design to decide whether the expectation should name this default."
+  "result": "pass",
+  "notes": "r2 result (2026-11-30, before the last publish): fail. r2 reason: Agent 6496810438390749452: upload response connectors [] and triggers [], but get_agent.connectors = [MSPbots Agent Platform 63de492f-... mspbots-agent] (a connector the platform attaches to every new agent, also present on older agents such as qa-PRD-22467-r8g); triggers []. The literal expectation connectors [] does not hold; not caused by the MCP code (mb-platform-agent default). Case not edited; BA / design to decide whether the expectation should name this default. r3 decision: the expectation stays connectors [] (DW2: the connectors given in the upload). 'MSPbots Agent Platform' (mspbots-agent) is a system lifeline the platform injects into every agent and must never surface as a user connector (mb-platform-agent shared/system-connectors.ts:1-27); get_agent is fixed to list such lifelines under system_connectors instead (TC-AGTOFF-024). Rework r3 feedback: comment 1600390000180120 ([PM SIGN-OFF] 2026-11-30 13:36Z) item 1.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Runs on the r3 fix (branch code); the review leg re-runs it on the deployed MCP after publish. Agent 1729348333624253306 (from TC-AGTOFF-001): get_agent.connectors [] and triggers []; the platform lifeline is listed separately as system_connectors [{id 63de492f-1f98-418e-ab12-2e7bd3bc7e2c, MSPbots Agent Platform, mspbots-agent}]. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-015",
@@ -275,7 +304,9 @@
   "data": "2q tenant API key",
   "data_ready": true,
   "result": "pass",
-  "evidence": "Run 2026-11-30 11:2x-11:28Z in tenant 2q on INT (https://agentint.mspbots.ai) as admin Tom via the MCP tool code of dev/PRD-22561 started locally (same code as INT job 7fe67d2471d2 @ 674ce73) and pointed at the INT API; the platform token was sent as Bearer because the tenant API key was not available. Test agents VM-TEST PRD-22561 <n> deleted via the builder API as admin (all 200, search then returns 0). Agent 1883714317067509589: response partial true, id, applied [\"trigger:dup\"], failed [{item trigger:dup, error \"A trigger with the same agent, type and settings already exists: dup\"}]; get_agent active false, triggers has one entry (id 4139161291710705753)."
+  "notes": "r2 result (2026-11-30, before the last publish): pass.",
+  "reason": "Re-run on INT in round r3 (the PM sign-off asks for every case passed or failed on the released code).",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Agent 8626083704283330420 uploaded with two identical recurring triggers ('dup', 'dup2', same prompt/schedule): response partial true, id 8626083704283330420, applied ['trigger:dup'], failed [{item 'trigger:dup2', error 'A trigger with the same agent, type and settings already exists: dup'}], active false. get_agent: active false, triggers has one entry (id 7845965555920230385, dup). Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  },
  {
   "id": "TC-AGTOFF-016",
@@ -290,7 +321,7 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
  },
  {
   "id": "TC-AGTOFF-017",
@@ -305,7 +336,7 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
  },
  {
   "id": "TC-AGTOFF-018",
@@ -320,7 +351,7 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
  },
  {
   "id": "TC-AGTOFF-019",
@@ -335,7 +366,7 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
  },
  {
   "id": "TC-AGTOFF-020",
@@ -350,7 +381,7 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
  },
  {
   "id": "TC-AGTOFF-021",
@@ -365,7 +396,7 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
  },
  {
   "id": "TC-AGTOFF-022",
@@ -380,7 +411,7 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
  },
  {
   "id": "TC-AGTOFF-023",
@@ -395,6 +426,41 @@
   "data": "none (in-process, mock platform client)",
   "data_ready": true,
   "result": "pass",
-  "evidence": "uv run pytest tests/test_upload_agent_safe_start.py: 8 passed (full suite 142 passed, 8 skipped), 2026-11-30, dev02"
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
+ },
+ {
+  "id": "TC-AGTOFF-024",
+  "ac": "AC8",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given an agent config whose connectors include the platform lifelines mspbots-agent and agent-tenant-user besides one chosen connector, When get_agent runs, Then connectors lists only the chosen connector and system_connectors lists the two lifelines.",
+  "tests": [
+   "tests/test_upload_agent_safe_start.py::test_get_agent_keeps_platform_lifelines_out_of_connectors"
+  ],
+  "priority": "P1",
+  "data": "none (in-process, mock platform client)",
+  "data_ready": true,
+  "result": "pass",
+  "notes": "Rework r3 feedback: comment 1600390000180120 ([PM SIGN-OFF] 2026-11-30 13:36Z) item 1 (TC-AGTOFF-014 failed on INT: get_agent listed MSPbots Agent Platform).",
+  "evidence": "uv run pytest on dev/PRD-22561 @ ff03a0d (synced with main d4aab6d): tests/test_upload_agent_safe_start.py 10 passed; full suite 147 passed, 8 skipped (tdd.py gate --label selftest PASS, run --label final exit 0, diff baseline->final: no regressions), 2026-11-30, r3 dev self-test"
+ },
+ {
+  "id": "TC-AGTOFF-025",
+  "ac": "AC8",
+  "dw": "DW2",
+  "type": "manual",
+  "text": "Given an upload with one installed connector, When get_agent is read on INT, Then connectors lists exactly that connector and MSPbots Agent Platform is not in connectors (it is under system_connectors).",
+  "precond": "Name every test agent 'VM-TEST PRD-22561 <n>'; delete them in Agent Hub (as user:tom.lan@2qmxyw.onmicrosoft.com, admin) when the run ends. Tenant 2q. Pick an installed integration key from get_connectors that is not mspbots-agent or agent-tenant-user. Runs after the r3 fix is on INT.",
+  "steps": [
+   "Upload 'VM-TEST PRD-22561 25' with connectors [<that integration key>].",
+   "Call get_agent with the returned id."
+  ],
+  "expect": "get_agent.connectors has exactly one entry, the uploaded connector; no entry in connectors has integration mspbots-agent; system_connectors contains MSPbots Agent Platform.",
+  "priority": "P1",
+  "data": "2q; an installed connector read from get_connectors at run time",
+  "data_ready": true,
+  "result": "pass",
+  "notes": "Rework r3 feedback: comment 1600390000180120 ([PM SIGN-OFF] 2026-11-30 13:36Z) item 1.",
+  "evidence": "r3 dev self-test, 2026-11-30 14:25-14:36Z, INT https://agentint.mspbots.ai, tenant 2q (hd6ya6si0mnrzdpketiq3), admin Tom (mbp.py identity session; credentials not recorded). Path A: branch code dev/PRD-22561 @ ff03a0d run locally and pointed at the INT API; the run harness adds Authorization: Bearer <admin session> to the MCP's platform calls (repo code unchanged); the MCP tools were called over JSON-RPC (initialize, tools/call). Runs on the r3 fix (branch code); the review leg re-runs it on the deployed MCP after publish. Agent 5495296833641529606 uploaded with connectors ['autotask']: get_agent.connectors has exactly one entry {id 3a477130-14e0-4ffe-b9b3-977372963c89, Autotask, autotask}, none with integration mspbots-agent; system_connectors [{id 63de492f-1f98-418e-ab12-2e7bd3bc7e2c, MSPbots Agent Platform, mspbots-agent}]. Cleanup: all VM-TEST PRD-22561 agents deleted as admin (search returns 0)."
  }
 ]

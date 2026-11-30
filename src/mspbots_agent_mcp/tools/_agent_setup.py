@@ -113,6 +113,22 @@ def validate_triggers(triggers: list[Any], catalog: list[dict] | None) -> str | 
     return None
 
 
+# PRD-22561 r3: platform connectors injected into every agent, always on, never a user choice.
+# Mirrors SYSTEM_INJECTED_INTEGRATIONS in mb-platform-agent shared/system-connectors.ts; a lifeline
+# added there shows under `connectors` until it is added here too (no runtime harm).
+PLATFORM_LIFELINES = frozenset({"mspbots-agent", "agent-tenant-user"})
+
+
+def split_lifelines(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Split connector rows into (chosen, platform lifelines) by `integration`, case-insensitive."""
+    chosen: list[dict] = []
+    lifelines: list[dict] = []
+    for row in rows:
+        is_lifeline = str(row.get("integration") or "").lower() in PLATFORM_LIFELINES
+        (lifelines if is_lifeline else chosen).append(row)
+    return chosen, lifelines
+
+
 def project_connector(row: dict) -> dict:
     return {
         "id": row.get("id"),
