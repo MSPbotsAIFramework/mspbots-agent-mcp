@@ -18,6 +18,7 @@ from ._agent_setup import (
     project_connector,
     project_trigger,
     resolve_connectors,
+    split_lifelines,
     validate_triggers,
 )
 from ._common import NO_TOKEN
@@ -247,6 +248,11 @@ def _update_agent_problem(settings: Any, skills: Any) -> str | None:
                 '"type": "mspbots" | "org" | "agent" (default "org")}'
             )
     return None
+
+
+def _connector_ref(row: dict) -> dict:
+    """get_agent's projection of one selected connector row."""
+    return {k: row.get(k) for k in ("id", "name", "integration")}
 
 
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
@@ -651,12 +657,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     async def mspbotsagent_get_agent(
         agent_id: Annotated[str, Field(description="Agent to read.")],
     ) -> str:
-        """Read one agent's full definition as the platform stores it: name,
-        description, model, prompt, permission, interrupt_on (as
-        `interruptOn`), review, approval, steps/tool-call/recursion limits,
-        status, active, owners, plus the agent's selected `connectors` and its
-        `triggers` (when the config read is unavailable both are null and
-        `config_unavailable` is true).
+        """Read one agent's full definition: name, description, model,
+        prompt, permission, interrupt_on (as `interruptOn`), review, approval,
+        limits, status, active, owners, the selected `connectors`, the
+        platform's always-on `system_connectors` (e.g. MSPbots Agent Platform)
+        and `triggers` (all three null with `config_unavailable` true when the
+        config read fails).
 
         An id that belongs to another tenant, or does not exist at all,
         returns a structured not-found error — never another tenant's data.
@@ -679,12 +685,14 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError:
             selected = triggers = None
         if isinstance(selected, list) and isinstance(triggers, list):
-            detail["connectors"] = [
-                {k: c.get(k) for k in ("id", "name", "integration")} for c in selected
-            ]
+            chosen, lifelines = split_lifelines([c for c in selected if isinstance(c, dict)])
+            detail["connectors"] = [_connector_ref(c) for c in chosen]
+            detail["system_connectors"] = [_connector_ref(c) for c in lifelines]
             detail["triggers"] = [project_trigger(t) for t in triggers if isinstance(t, dict)]
         else:
-            detail.update(connectors=None, triggers=None, config_unavailable=True)
+            detail.update(
+                connectors=None, system_connectors=None, triggers=None, config_unavailable=True
+            )
         return dump_json(detail)
 
     # upload_agent is neither read-only, nor idempotent (see docstring), nor destructive — no
@@ -925,7 +933,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 continue
             applied.append(item)
             out_triggers.append(project_trigger({"name": t["name"], "type": t["type"], **(res.get("data") or {})}))
-        out["connectors"] = out_connectors
+        # PRD-22561 r3: same split as get_agent, so both list the same `connectors` (AC4).
+        out["connectors"], out["system_connectors"] = split_lifelines(out_connectors)
         out["triggers"] = out_triggers
         if failed:
             out.update(partial=True, applied=applied, failed=failed)

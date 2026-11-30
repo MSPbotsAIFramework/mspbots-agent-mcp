@@ -149,6 +149,38 @@ async def test_get_agent_adds_connectors_and_triggers():
 
 
 @pytest.mark.asyncio
+async def test_get_agent_keeps_platform_lifelines_out_of_connectors():
+    """PRD-22561 TC-AGTOFF-024: platform lifelines are listed apart from the chosen connectors."""
+    config = {
+        "tools": {
+            "connectors": [
+                {"id": "cap-mspa", "name": "MSPbots Agent Platform", "integration": "mspbots-agent"},
+                {"id": "cap-cw", "name": "ConnectWise", "integration": "connectwise"},
+                {"id": "cap-tu", "name": "MSPbots Agent Tenant/User", "integration": "Agent-Tenant-User"},
+            ]
+        },
+        "triggers": [],
+    }
+    out = await call(FakeClient(config=config), "mspbotsagent_get_agent", {"agent_id": "a1"})
+    assert out["connectors"] == [{"id": "cap-cw", "name": "ConnectWise", "integration": "connectwise"}]
+    assert [c["id"] for c in out["system_connectors"]] == ["cap-mspa", "cap-tu"]
+    assert out["system_connectors"][0] == {
+        "id": "cap-mspa",
+        "name": "MSPbots Agent Platform",
+        "integration": "mspbots-agent",
+    }
+    only_lifelines = {"tools": {"connectors": config["tools"]["connectors"][:1]}, "triggers": []}
+    bare = await call(FakeClient(config=only_lifelines), "mspbotsagent_get_agent", {"agent_id": "a1"})
+    assert bare["connectors"] == [] and len(bare["system_connectors"]) == 1
+    down = await call(FakeClient(config=None), "mspbotsagent_get_agent", {"agent_id": "a1"})
+    assert down["system_connectors"] is None and down["config_unavailable"] is True
+
+    # The upload response splits the same way (AC4: same connectors as get_agent).
+    up = await call(FakeClient(), "mspbotsagent_upload_agent", {"name": "n", "model": "m", "connectors": ["connectwise"]})
+    assert [c["id"] for c in up["connectors"]] == ["cap-cw"] and up["system_connectors"] == []
+
+
+@pytest.mark.asyncio
 async def test_safe_start_schema_and_update_refusal():
     mcp = FastMCP("t")
     register(mcp, lambda: FakeClient())
