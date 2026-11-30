@@ -79,7 +79,14 @@ class AgentClient:
     relies on it for routing).
     """
 
-    def __init__(self, access_token: str, host: str, tenant_id: str, run_origin: str = ""):
+    def __init__(
+        self,
+        access_token: str,
+        host: str,
+        tenant_id: str,
+        run_origin: str = "",
+        acting_user_id: str = "",
+    ):
         self._token = access_token
         self._tenant_id = tenant_id
         self._base_url = host.rstrip("/") + _APP_PREFIX
@@ -87,6 +94,9 @@ class AgentClient:
         # mb-platform-agentos on every MCP tool call it makes). Empty string when absent -- the
         # receiving gate in mb-platform-agent treats that as a non-exempt (refused) origin.
         self._run_origin = run_origin
+        # PRD-22560: the person the Connector signed in. The Agent API honours it only on the tenant
+        # key and then runs the call as that person (owner / dev-role gate, creator, history actor).
+        self._acting_user_id = acting_user_id
 
     def _headers(self) -> dict[str, str]:
         headers = {
@@ -97,6 +107,8 @@ class AgentClient:
         }
         if self._run_origin:
             headers["X-Run-Origin"] = self._run_origin
+        if self._acting_user_id:
+            headers["X-Acting-User-Id"] = self._acting_user_id
         return headers
 
     def _clean_params(self, params: dict | None) -> dict:

@@ -168,8 +168,14 @@ async def test_get_agent_projects_full_definition():
         "recursionLimit": None,
         "owners": [],
         "policyError": False,
+        # PRD-22561: this stub answers the config read with the agent row, which has no
+        # connectors/triggers sections, so the read degrades to nulls.
+        "connectors": None,
+        "system_connectors": None,
+        "triggers": None,
+        "config_unavailable": True,
     }
-    assert client.gets == [("/api/agents/agt_01HX0001", None)]
+    assert client.gets == [("/api/agents/agt_01HX0001", None), ("/api/agents/agt_01HX0001/config", None)]
 
 
 # AC5: reject before any request is sent.
@@ -230,6 +236,9 @@ async def test_upload_agent_minimal_definition_succeeds_and_projects_response():
         "steps": None,
         "toolCallLimit": None,
         "recursionLimit": None,
+        "connectors": [],
+        "system_connectors": [],
+        "triggers": [],
     }
     assert client.posts == [("/api/agents", {"name": "qa-PRD-22084-upload-1", "model": "azure/gpt-5.4"})]
 

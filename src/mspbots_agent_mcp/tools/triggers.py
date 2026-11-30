@@ -12,6 +12,28 @@ from ._common import NO_TOKEN
 _MAX_PAGE_SIZE = 200
 
 
+def trigger_body(**fields) -> dict:
+    """Map tool-style trigger fields (snake_case) to the platform's POST/PUT /api/tasks body.
+
+    None values are dropped. Shared by upsert_trigger and upload_agent (PRD-22561) so both
+    speak one trigger shape.
+    """
+    keys = {
+        "agent_id": "agentId",
+        "name": "name",
+        "prompt": "prompt",
+        "type": "type",
+        "enabled": "enabled",
+        "expires_in_days": "expiresInDays",
+        "schedule": "schedule",
+        "timezone": "timezone",
+        "run": "run",
+        "trigger_integration": "triggerIntegration",
+        "trigger_events": "triggerEvents",
+    }
+    return {keys[k]: v for k, v in fields.items() if v is not None}
+
+
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
@@ -133,22 +155,19 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                     "(must be a valid combination — see mspbotsagent_get_trigger_catalog)"
                 )
 
-        body: dict = {}
-        for key, value in (
-            ("agentId", agent_id),
-            ("name", name),
-            ("prompt", prompt),
-            ("type", type),
-            ("enabled", enabled),
-            ("expiresInDays", expires_in_days),
-            ("schedule", schedule),
-            ("timezone", timezone),
-            ("run", run),
-            ("triggerIntegration", trigger_integration),
-            ("triggerEvents", trigger_events),
-        ):
-            if value is not None:
-                body[key] = value
+        body = trigger_body(
+            agent_id=agent_id,
+            name=name,
+            prompt=prompt,
+            type=type,
+            enabled=enabled,
+            expires_in_days=expires_in_days,
+            schedule=schedule,
+            timezone=timezone,
+            run=run,
+            trigger_integration=trigger_integration,
+            trigger_events=trigger_events,
+        )
 
         if not body:
             return "Error: nothing to update — provide at least one field to change"
