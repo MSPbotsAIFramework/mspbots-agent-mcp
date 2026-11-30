@@ -14,7 +14,14 @@ from ..final_reply_rule import (
     UPLOAD_DESCRIPTION_SENTENCE,
     append_to_doc,
 )
+from ._agent_setup import (
+    project_connector,
+    project_trigger,
+    resolve_connectors,
+    validate_triggers,
+)
 from ._common import NO_TOKEN
+from .triggers import trigger_body
 
 # Permissions, evaluation, and human-in-loop approval all live on the SAME
 # agent record. Reads share one GET /api/agents/:id; writes share one partial
@@ -647,7 +654,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         """Read one agent's full definition as the platform stores it: name,
         description, model, prompt, permission, interrupt_on (as
         `interruptOn`), review, approval, steps/tool-call/recursion limits,
-        status, active, owners.
+        status, active, owners, plus the agent's selected `connectors` and its
+        `triggers` (when the config read is unavailable both are null and
+        `config_unavailable` is true).
 
         An id that belongs to another tenant, or does not exist at all,
         returns a structured not-found error — never another tenant's data.
@@ -659,7 +668,24 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             data = await _fetch_agent_data(client, agent_id)
         except AgentError as e:
             return e.to_envelope()
-        return dump_json({field: data.get(field) for field in _AGENT_DETAIL_FIELDS})
+        detail = {field: data.get(field) for field in _AGENT_DETAIL_FIELDS}
+        # PRD-22561: connectors and triggers come from the config read, only after the agent
+        # read above succeeded (so another tenant's id still ends in the not-found error). A
+        # failing config read degrades to nulls, it does not fail the call.
+        try:
+            config = ((await client.get(f"/api/agents/{agent_id}/config")) or {}).get("data") or {}
+            selected = (config.get("tools") or {}).get("connectors")
+            triggers = config.get("triggers")
+        except AgentError:
+            selected = triggers = None
+        if isinstance(selected, list) and isinstance(triggers, list):
+            detail["connectors"] = [
+                {k: c.get(k) for k in ("id", "name", "integration")} for c in selected
+            ]
+            detail["triggers"] = [project_trigger(t) for t in triggers if isinstance(t, dict)]
+        else:
+            detail.update(connectors=None, triggers=None, config_unavailable=True)
+        return dump_json(detail)
 
     # upload_agent is neither read-only, nor idempotent (see docstring), nor destructive — no
     # hint fits, the same category mspbotsagent_upsert_trigger's create-shaped half is already in.
@@ -721,6 +747,27 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 )
             ),
         ] = None,
+        connectors: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Connectors to select for the agent: the `id` or `integration` key from "
+                    "mspbotsagent_get_connectors. Each must be installed for the tenant, "
+                    "otherwise the whole upload is refused and nothing is created. Max 20."
+                )
+            ),
+        ] = None,
+        triggers: Annotated[
+            list[dict] | None,
+            Field(
+                description=(
+                    "Triggers to create, same field names as mspbotsagent_upsert_trigger: "
+                    "{name, prompt, type, schedule?, timezone?, trigger_integration?, "
+                    "trigger_events?, expires_in_days?}. No `enabled` or `run`. Validated "
+                    "before anything is created. Max 10."
+                )
+            ),
+        ] = None,
     ) -> str:
         """Upload a locally built agent definition as a new, inactive draft in
         the caller's own tenant — at minimum a name and a model.
@@ -736,6 +783,16 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         tool has no `msteams`, `twilio`, `baseUrl` or `apiKey` parameter, by
         design, not by omission (`owners` only assigns ownership). It subsequently appears in
         mspbotsagent_list_agents and the platform's own Agents list.
+
+        Optional `connectors` and `triggers` are checked first (an unknown or
+        not-installed connector, or an invalid trigger, refuses the whole call
+        and creates nothing), then applied to the new agent. The new agent's
+        permissions are the platform's restricted default unless `permission`
+        is given. Tell the user a person switches the agent on in Agent Hub or
+        on the agent page; event triggers also wait for admin approval. If the
+        answer has `partial: true` the agent exists (off): fix the items under
+        `failed` on that agent id with mspbotsagent_set_connector_tools or
+        mspbotsagent_upsert_trigger, and do not upload again.
         """
         if not name or not name.strip():
             return error_envelope("invalid_argument", "name is required", False)
@@ -768,6 +825,32 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                     "evaluation otherwise.",
                     False,
                 )
+
+        # PRD-22561: validate connectors and triggers against read-only catalog calls before the
+        # agent is created, so a bad entry leaves nothing behind.
+        resolved_connectors: list[dict] = []
+        if connectors:
+            try:
+                catalog = await client.get("/api/capabilities/connectors/catalog")
+            except AgentError as e:
+                return e.to_envelope()
+            resolved_connectors, problem = resolve_connectors(
+                [c for c in (catalog or {}).get("data") or [] if isinstance(c, dict)], connectors
+            )
+            if problem:
+                return error_envelope("invalid_argument", problem, False)
+        if triggers:
+            trigger_catalog = None
+            if any(isinstance(t, dict) and t.get("type") == "event" for t in triggers):
+                try:
+                    trigger_catalog = (
+                        ((await client.get("/api/tasks/trigger-catalog")) or {}).get("data") or {}
+                    ).get("list")
+                except AgentError as e:
+                    return e.to_envelope()
+            problem = validate_triggers(triggers, trigger_catalog)
+            if problem:
+                return error_envelope("invalid_argument", problem, False)
 
         body: dict = {"name": name.strip(), "model": model.strip()}
         if prompt is not None:
@@ -802,7 +885,50 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             message = (result or {}).get("error") if isinstance(result, dict) else None
             return error_envelope("invalid_argument", message or "Agent was not created", False)
         data = result.get("data") or {}
-        return dump_json({field: data.get(field) for field in _AGENT_UPLOAD_RESPONSE_FIELDS})
+        out = {field: data.get(field) for field in _AGENT_UPLOAD_RESPONSE_FIELDS}
+
+        # PRD-22561: apply the validated selection one by one. The agent already exists and is off;
+        # a failure is reported, never retried (the upload is not idempotent) and never rolled back.
+        agent_id = data.get("id")
+        applied: list[str] = []
+        failed: list[dict] = []
+        out_connectors: list[dict] = []
+        out_triggers: list[dict] = []
+        for row in resolved_connectors:
+            item = f"connector:{row.get('integration') or row.get('id')}"
+            try:
+                res = await client.put(
+                    f"/api/agents/{agent_id}/connectors", {"id": row.get("id"), "enabled": True}
+                )
+            except AgentError as e:
+                failed.append({"item": item, "error": e.message})
+                continue
+            if isinstance(res, dict) and res.get("success") is False:
+                failed.append({"item": item, "error": res.get("error") or "Update failed"})
+                continue
+            applied.append(item)
+            entry = project_connector(row)
+            if isinstance((res or {}).get("data"), dict) and res["data"].get("pending"):
+                entry["pending"] = True
+            out_connectors.append(entry)
+        for t in triggers or []:
+            item = f"trigger:{t['name']}"
+            try:
+                res = await client.post("/api/tasks", trigger_body(agent_id=agent_id, **t))
+            except AgentError as e:
+                failed.append({"item": item, "error": e.message})
+                continue
+            if not isinstance(res, dict) or res.get("success") is False:
+                reason = res.get("error") if isinstance(res, dict) else None
+                failed.append({"item": item, "error": reason or "Create failed"})
+                continue
+            applied.append(item)
+            out_triggers.append(project_trigger({"name": t["name"], "type": t["type"], **(res.get("data") or {})}))
+        out["connectors"] = out_connectors
+        out["triggers"] = out_triggers
+        if failed:
+            out.update(partial=True, applied=applied, failed=failed)
+        return dump_json(out)
 
     # ----- update agent --------------------------------------------------
 
