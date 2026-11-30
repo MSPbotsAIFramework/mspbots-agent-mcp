@@ -167,3 +167,14 @@ async def test_upload_minimal_unchanged():
     assert client.calls == [("POST", "/api/agents", {"name": "n", "model": "m"})]
     assert out["active"] is False and out["connectors"] == [] and out["triggers"] == []
     assert "partial" not in out
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_undeclared_active_argument():
+    """PRD-22561 TC-AGTOFF-004: a top-level `active` is refused, not silently dropped."""
+    client = FakeClient()
+    mcp = FastMCP("t")
+    register(mcp, lambda: client)
+    with pytest.raises(Exception, match="active"):
+        await mcp.call_tool("mspbotsagent_upload_agent", {"name": "n", "model": "m", "active": True})
+    assert writes(client) == []

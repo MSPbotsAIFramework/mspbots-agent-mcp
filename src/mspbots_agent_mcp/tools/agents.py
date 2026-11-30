@@ -930,6 +930,13 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             out.update(partial=True, applied=applied, failed=failed)
         return dump_json(out)
 
+    # PRD-22561 (INT case TC-AGTOFF-004): FastMCP drops undeclared arguments silently, so
+    # `active: true` would have created an off agent without a word. Refuse unknown
+    # arguments instead -- the error names the key (pydantic "Extra inputs are not permitted").
+    upload_args = mcp._tool_manager.get_tool("mspbotsagent_upload_agent").fn_metadata.arg_model
+    upload_args.model_config["extra"] = "forbid"
+    upload_args.model_rebuild(force=True)
+
     # ----- update agent --------------------------------------------------
 
     @mcp.tool(
