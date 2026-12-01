@@ -32,7 +32,10 @@
     "expect": "versions has 3 items in the platform order, no milestone, total 3.",
     "priority": "P1",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_list_versions_keeps_versions_newest_first"
+    ]
   },
   {
     "id": "TC-VER-003",
@@ -48,7 +51,10 @@
     "expect": "through values are exactly Agent Hub, Agent Hub builder chat, MCP, API, unknown in order.",
     "priority": "P1",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_list_versions_through_labels"
+    ]
   },
   {
     "id": "TC-VER-004",
@@ -64,7 +70,10 @@
     "expect": "First call: 2 entries, total 5, truncated true. Second: empty list, total 0, truncated false.",
     "priority": "P2",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_list_versions_limit_and_empty"
+    ]
   },
   {
     "id": "TC-VER-005",
@@ -99,7 +108,10 @@
     "expect": "The recorded request is POST /api/agents/<id>/versions/4/restore with body {}; the result is changed true, restored_version 4, previous_version 6, new_version 7.",
     "priority": "P1",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_rollback_posts_restore_and_projects"
+    ]
   },
   {
     "id": "TC-VER-007",
@@ -115,7 +127,10 @@
     "expect": "changed false, new_version null, message states no new entry.",
     "priority": "P2",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_rollback_unchanged"
+    ]
   },
   {
     "id": "TC-VER-008",
@@ -150,7 +165,10 @@
     "expect": "Envelope code unauthorized, message as given, exactly one request.",
     "priority": "P1",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_rollback_403_is_unauthorized_no_retry"
+    ]
   },
   {
     "id": "TC-VER-010",
@@ -224,7 +242,10 @@
     "expect": "Both return error code not_found with the platform text and no other keys.",
     "priority": "P1",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_not_found_mapping"
+    ]
   },
   {
     "id": "TC-VER-014",
@@ -241,6 +262,9 @@
     "expect": "list_versions readOnlyHint true; rollback_agent readOnlyHint false, destructiveHint true; the invalid versions are rejected before any request.",
     "priority": "P2",
     "data": "pure inputs",
-    "data_ready": true
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_annotations_and_version_validation"
+    ]
   }
 ]
