@@ -1,0 +1,109 @@
+# Connect Claude to MSPbots
+
+Use Claude Desktop or Claude Code to list, read, build and change the agents in your MSPbots Agent workspace. This page takes you from nothing to a working connection, tells you what Claude can and cannot do there, and what to check if it does not connect.
+
+## Before you start
+
+- You can sign in to your MSPbots Agent workspace.
+- Claude Desktop or Claude Code is installed on your computer.
+- You know which environment you are connecting to. Production uses the MSPbots Connector at `https://connect.mspbots.ai`. For a test environment, your MSPbots contact gives you the test address.
+
+## Get your MCP URL
+
+1. Open the Connector dashboard at [connect.mspbots.ai](https://connect.mspbots.ai) and sign in.
+2. Copy the MCP URL shown on the dashboard. Below it is written as `<your MCP URL>`.
+
+Keep the URL to yourself and do not paste it into tickets or chats. It is the address of your workspace.
+
+## Connect Claude Desktop
+
+1. In Claude Desktop, open **Settings** and then **Connectors**.
+2. Choose **Add custom connector**.
+3. Give it a name, for example `MSPbots Agent`, and paste `<your MCP URL>`.
+4. Save, then sign in as yourself when Claude asks you to. Use your own MSPbots account, not a shared one.
+5. Restart Claude Desktop if the connector does not appear right away.
+
+Menu names can change between Claude versions. If a label differs, look for the page where custom connectors are added.
+
+## Connect Claude Code
+
+1. In a terminal, run: `claude mcp add --transport http mspbots-agent <your MCP URL>`
+2. Start Claude Code and run `/mcp`. Select `mspbots-agent` and sign in as yourself when asked.
+
+## Check that it works
+
+Ask Claude: "List my MSPbots agents." The answer shows the agents of your own workspace. If it lists them, you are connected.
+
+## Sign in as yourself
+
+When you reach the connector through your own sign-in, you are recorded as the person behind every change you make, and as the creator and owner of every agent you upload. Only an owner of an agent, or a user with the dev role, can change it. Anyone else is refused with a message that says who may. You only ever reach your own workspace.
+
+## What Claude can do
+
+These are all the tools the connector offers today.
+
+| Tool | What it does |
+|---|---|
+| `mspbotsagent_archive_agent` | Archive a switched-off agent: it disappears from the agent lists. |
+| `mspbotsagent_clear_sop_section` | Permanently delete the data of one whole SOP Author module. |
+| `mspbotsagent_delete_trigger` | Stop and remove a trigger for good. |
+| `mspbotsagent_get_agent` | Read one agent's full definition. |
+| `mspbotsagent_get_agent_approval` | Check which of an agent's actions need a human to approve first. |
+| `mspbotsagent_get_agent_evaluation` | Check whether an agent reviews its own output before finishing. |
+| `mspbotsagent_get_agent_permissions` | Check what an agent is allowed to do and when it must pause for a person. |
+| `mspbotsagent_get_agent_twilio_tenant_config` | Read the workspace-level part of an agent's Twilio channel settings. |
+| `mspbotsagent_get_connectors` | List the connectors available to the whole workspace. |
+| `mspbotsagent_get_run` | Read one run: its steps in order, approvals waiting, cost in credits and any error. |
+| `mspbotsagent_get_sop_data_sources` | Read the systems one agent is declared to use. |
+| `mspbotsagent_get_sop_name` | Read the name of the agent's SOP draft. |
+| `mspbotsagent_get_sop_purpose` | Read what the agent produces and its boundaries. |
+| `mspbotsagent_get_sop_section_visibility` | Read which optional sections show in the agent's SOP document. |
+| `mspbotsagent_get_sop_source` | Read the original request the SOP was written from. |
+| `mspbotsagent_get_trigger_catalog` | List the integration events that can trigger an agent. |
+| `mspbotsagent_get_usage_overview` | Read the workspace usage report: spend, runs, agents and a per-agent breakdown. |
+| `mspbotsagent_list_agents` | List the agents of your workspace. |
+| `mspbotsagent_list_connections` | List the apps your workspace has connected. |
+| `mspbotsagent_list_connector_tools` | Read the on and off switch of each tool of one connector for one agent. |
+| `mspbotsagent_list_runs` | List recent runs of one agent or of the whole workspace, newest first. |
+| `mspbotsagent_list_skills` | List the skills available to agents in your workspace. |
+| `mspbotsagent_list_sops` | List the SOPs, the procedures your agents follow. |
+| `mspbotsagent_list_triggers` | List what is set up to run an agent automatically. |
+| `mspbotsagent_list_versions` | List an agent's versions, newest first, with who changed what and when. |
+| `mspbotsagent_rollback_agent` | Restore an earlier version as the agent's live configuration. |
+| `schedule_resume` | Pause a run until a time, then continue it in the same run. |
+| `mspbotsagent_set_agent_twilio_tenant_config` | Set or clear workspace-level Twilio channel settings for an agent. |
+| `mspbotsagent_set_connector_tools` | Turn a connector's tools on or off for one agent. |
+| `mspbotsagent_set_sop_data_sources` | Record a system the agent's SOP should read data from. |
+| `mspbotsagent_set_sop_name` | Name or rename the agent's SOP draft. |
+| `mspbotsagent_set_sop_purpose` | Record what the agent produces and its boundaries. |
+| `mspbotsagent_set_sop_section_visibility` | Show or hide sections in the agent's SOP document. |
+| `mspbotsagent_set_sop_source` | Record or clear the original request the SOP was written from. |
+| `mspbotsagent_teams_channel_preview` | Check a Teams channel post without posting it. |
+| `mspbotsagent_teams_channel_send` | Post a new message to a Teams channel. |
+| `mspbotsagent_update_agent` | Change an existing agent's instructions, skills or settings. |
+| `mspbotsagent_upload_agent` | Upload a locally built agent as a new agent that starts switched off. |
+| `mspbotsagent_upsert_agent_approval` | Require a person's sign-off before an agent takes a sensitive action. |
+| `mspbotsagent_upsert_agent_evaluation` | Turn an agent's self-review on or off, or edit its rules. |
+| `mspbotsagent_upsert_agent_permissions` | Change what an agent can do, or who owns it. |
+| `mspbotsagent_upsert_trigger` | Set up or change when an agent runs automatically, or turn that off. |
+| `mspbotsagent_validate_agent` | Check an agent package before uploading it. |
+
+Claude normally asks you to approve each tool that changes something, so you see every change before it is made. Every change is recorded in the agent's version history, marked as made through the connector.
+
+## What Claude cannot do
+
+- **Switch an agent on or off.** Switching an agent on is done in Agent Hub, by a person. A newly uploaded agent starts switched off and runs nothing until someone switches it on in Agent Hub.
+- Change an agent that belongs to someone else, unless you are one of its owners or have the dev role.
+- Reach another workspace.
+- Use a tool that is not in the table above. Tools are added over time and this page is updated when they are.
+
+## If it does not connect
+
+Check these in order:
+
+1. **Signed in as yourself.** Sign in to the Connector with your own MSPbots account and complete the sign-in Claude asks for.
+2. **Right address.** The MCP URL must be the one for the environment you want: production or the test address from your MSPbots contact. Copy it again from the dashboard and paste it in full.
+3. **Restart the client.** Quit Claude Desktop completely and open it again, or start a new Claude Code session.
+4. **Workspace connected.** Check in MSPbots Agent that the MSPbots Agent connector is connected for your workspace (Capabilities, Connectors).
+
+If it still does not connect, contact MSPbots support and tell them which client you use, which environment, and the exact message Claude shows. Do not send your MCP URL or any password.
