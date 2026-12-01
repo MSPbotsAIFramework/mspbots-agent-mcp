@@ -117,6 +117,7 @@ tool argument.
 | `mspbotsagent_get_connectors` | List every connector on the current tenant, returning each one's name, whether it is installed, and its connection status | none |
 | `mspbotsagent_list_connector_tools` | List one connector's tools **with their per-agent on/off switch state** (`enabled`) | `agent_id`, `capability_id` |
 | `mspbotsagent_set_connector_tools` | Switch a connector's tools on/off for one agent (single or batch) | `agent_id`, `capability_id`, `tools[]`, `enabled` |
+| `mspbotsagent_list_connections` | List the tenant's installed apps with the key an agent package uses (`package_name`), connection health and each app's tool names; read-only, no credentials or URLs | `connector` (optional filter) |
 
 `mspbotsagent_get_connectors` is **tenant-scoped**: it takes no `agent_id` and
 returns the same inventory regardless of which agent is being configured. For
@@ -234,6 +235,8 @@ agent row.
 | `mspbotsagent_list_agents` | List the caller's own tenant's agents: `id` / `name` / `status` / `active` / `owners` (read-only) | `search` (name/description/model substring), `page` (default 1), `page_size` (default 20, max 100) |
 | `mspbotsagent_get_agent` | Read one agent's full definition: name, description, model, prompt, `permission`, `interruptOn`, `review`, `approval`, `steps`/`toolCallLimit`/`recursionLimit`, status, `active`, `owners`, plus the selected `connectors`, the platform's always-on `system_connectors` and the `triggers` (null with `config_unavailable` if that read fails) (read-only) | `agent_id` (required) |
 | `mspbotsagent_upload_agent` | Upload a locally built agent definition as a new agent that starts switched off (only a person switches it on in Agent Hub or on the agent page) with the restricted permission default; optional `connectors` and `triggers` are validated before anything is created (unknown or not-installed connector, or invalid trigger, refuses the call) and read back in the answer, `partial: true` if one write fails after creation; `prompt` must end with the "How to write your final reply" section from the server instructions | `name` (required), `model` (required), `prompt`, `description`, `permission`, `interrupt_on`, `review` (`{rules, max_iterations}`), `approval` (`{rules}`), `steps`, `tool_call_limit`, `recursion_limit`, `owners` (tenant user ids; optional when you are signed in as a person through the Connector: you become the owner and creator, required with the workspace key alone), `connectors` (ids or integration keys, max 20), `triggers` (max 10; no `enabled`/`run`) |
+| `mspbotsagent_validate_agent` | Check an agent package before uploading it: runs every check `upload_agent` runs before creating an agent and returns the same error text (a missing connector is named; a taken name too), or `valid: true`; read-only, nothing is created | same as `mspbotsagent_upload_agent` |
+| `mspbotsagent_list_skills` | List the skills available to agents in the tenant (MSPbots and the tenant's own): name, scope, one-line description, enabled; read-only | none |
 
 `permission`/`interrupt_on` accept the same shapes as the agent-policy tools above;
 omitting both lands the new agent on the platform's restricted default permission,
