@@ -141,6 +141,31 @@ async def test_get_run_masks_secrets_everywhere():
     assert "***" in out
 
 
+@pytest.mark.asyncio
+async def test_get_run_trigger_kind_uses_test_mode_like_list_runs():
+    # TC14: the detail has testMode and no origin; the list row has origin chat but the same run is a test run.
+    detail = {**_detail(), "testMode": True}
+    detail.pop("origin")
+    client = FakeClient(listing={"list": [_row(1, origin="test")], "total": 1}, details={"r1": detail})
+    listed = await call("mspbotsagent_list_runs", client, agent_id="a1")
+    got = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert "  test  " in listed and "trigger test," in got
+    live = FakeClient(details={"r1": {**_detail(), "testMode": False}})
+    assert "trigger live," in await call("mspbotsagent_get_run", live, agent_id="a1", run_id="r1", thread_id="t1")
+
+
+@pytest.mark.asyncio
+async def test_get_run_approvals_read_action_requests_of_platform_decision():
+    # TC15: shape of the INT decision read (secrets replaced by fake values).
+    decision = {"decidable": True, "interrupts": [{"id": "i1", "value": {"action_requests": [
+        {"name": "send_email", "args": {"to": "x@y.z", "api_key": "AKIA-FAKE-999"}, "description": "Send the reply"},
+        {"name": "ask_user", "args": {"questions": [{"question": "Which queue?"}]}}]}}]}
+    client = FakeClient(details={"r1": _detail()}, decision=decision)
+    out = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert "1. send_email with" in out and "Send the reply" in out and "2. ask_user asks" in out and "Which queue?" in out
+    assert "tool call" not in out and "AKIA-FAKE-999" not in out
+
+
 def test_mask_helpers():
     assert mask_value({"X-API-Key": "k", "ok": "fine"}) == {"X-API-Key": "***", "ok": "fine"}
     assert mask_text("plain text stays") == "plain text stays"
