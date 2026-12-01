@@ -90,6 +90,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 )
             )
             rows = [r for r in (listing.get("list") or []) if isinstance(r, dict)]
+            page_rows = len(rows)
             if status == "stopped":
                 rows = [r for r in rows if str(r.get("status")).lower() == "stopped"]
             gate = asyncio.Semaphore(_DETAIL_CONCURRENCY)
@@ -113,10 +114,14 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         scope = f"agent {short(agent_id, 60)}" if agent_id else "the tenant"
         filters = ", ".join(f"{k} {v}" for k, v in (("status", status), ("since", since), ("until", until)) if v)
         label = f" ({filters})" if filters else ""
-        if not rows:
-            return f"No runs found for {scope}{label}."
         total = listing.get("total", len(rows))
+        # PRD-22578: no server filter for stopped, so say it is matched within the page, in every outcome
         note = " Status 'stopped' is matched within this page only." if status == "stopped" else ""
+        if not rows:
+            if status == "stopped" and page_rows:
+                note += (f" {page_rows} runs on this page of {total} total were not stopped."
+                         " Try another page, or narrow the time range with since / until.")
+            return f"No runs found for {scope}{label}.{note}"
         lines = [f"Runs of {scope}{label}: {len(rows)} shown of {total}, page {listing.get('page', page or 1)}.{note}"]
         lines += [run_line(i, r, d) for i, (r, d) in enumerate(zip(rows, details), 1)]
         lines.append("Next: call get_run with agent_id, run_id and thread_id from a line above.")

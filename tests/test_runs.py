@@ -92,6 +92,17 @@ async def test_list_runs_filters_pass_through_and_validation():
 
 
 @pytest.mark.asyncio
+async def test_list_runs_stopped_empty_page_says_page_only():
+    # PRD-22578 r3 (TC16): the stopped filter is applied after the page, so an empty result must say so
+    rows = [_row(i) for i in range(1, 10)]
+    client = FakeClient({"list": rows, "total": 28, "page": 1})
+    out = await call("mspbotsagent_list_runs", client, status="stopped", agent_id="a1")
+    assert out.startswith("No runs found")
+    assert "matched within this page only" in out and "28" in out and "page" in out and "since" in out
+    assert len(client.gets) == 1 and client.writes == []
+
+
+@pytest.mark.asyncio
 async def test_list_runs_waiting_approval_maps_to_attention():
     client = FakeClient({"list": [], "total": 0})
     await call("mspbotsagent_list_runs", client, status="waiting_approval")
