@@ -16,7 +16,9 @@
     "data": "2q tenant; one agent created by the case; person identity through the Connector",
     "data_ready": false,
     "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
-    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT"
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
   },
   {
     "id": "TC-VER-002",
@@ -35,7 +37,9 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_list_versions_keeps_versions_newest_first"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   },
   {
     "id": "TC-VER-003",
@@ -54,7 +58,9 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_list_versions_through_labels"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   },
   {
     "id": "TC-VER-004",
@@ -73,7 +79,9 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_list_versions_limit_and_empty"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   },
   {
     "id": "TC-VER-005",
@@ -92,7 +100,9 @@
     "data": "same agent as TC-VER-001",
     "data_ready": false,
     "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
-    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT"
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
   },
   {
     "id": "TC-VER-006",
@@ -111,7 +121,9 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_rollback_posts_restore_and_projects"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   },
   {
     "id": "TC-VER-007",
@@ -130,7 +142,9 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_rollback_unchanged"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   },
   {
     "id": "TC-VER-008",
@@ -149,7 +163,9 @@
     "data": "a non-owner non-dev user in 2q; an agent with an owner set",
     "data_ready": false,
     "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent; a second non-owner, non-dev test user in 2q signed in through the Connector",
-    "data_from": "Whoever manages tenant 2q test users (BA / Tom), plus the releases in TC-VER-001"
+    "data_from": "Whoever manages tenant 2q test users (BA / Tom), plus the releases in TC-VER-001",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
   },
   {
     "id": "TC-VER-009",
@@ -168,7 +184,9 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_rollback_403_is_unauthorized_no_retry"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   },
   {
     "id": "TC-VER-010",
@@ -187,7 +205,9 @@
     "data": "a switched-on VM-TEST agent and a slow run",
     "data_ready": false,
     "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
-    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT"
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
   },
   {
     "id": "TC-VER-011",
@@ -206,7 +226,9 @@
     "data": "a switched-off VM-TEST agent",
     "data_ready": false,
     "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
-    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT"
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
   },
   {
     "id": "TC-VER-012",
@@ -225,7 +247,9 @@
     "data": "ids from a second tenant",
     "data_ready": false,
     "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent; ids of an agent and a version in another tenant",
-    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT"
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
   },
   {
     "id": "TC-VER-013",
@@ -245,7 +269,9 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_not_found_mapping"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   },
   {
     "id": "TC-VER-014",
@@ -265,6 +291,8 @@
     "data_ready": true,
     "tests": [
       "tests/test_versions.py::test_annotations_and_version_validation"
-    ]
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
   }
 ]
