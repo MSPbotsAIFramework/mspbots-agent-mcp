@@ -97,4 +97,5 @@ async def test_prompt_without_the_section_is_stored_exactly_as_sent():
     await mcp.call_tool("mspbotsagent_upload_agent", {"name": "n", "model": "m", "prompt": text})
     await mcp.call_tool("mspbotsagent_update_agent", {"agent_id": "a1", "instructions": text})
     assert client.posts[0][1]["prompt"] == text
-    assert client.puts[0][1]["prompt"] == text
+    # PRD-22577: update_agent sends the change to POST /api/agents/{id}/changes.
+    assert client.posts[1] == ("/api/agents/a1/changes", {"mode": "apply", "change": {"prompt": text}})
