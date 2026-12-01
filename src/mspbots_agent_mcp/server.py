@@ -214,6 +214,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         connectors,
         # skills,  # temporarily not exposed externally
         sop_author,
+        runs,
         schedule,
         sops,
         teams_channel,
@@ -233,6 +234,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     # tools/skills.py; uncomment this line and the `skills` import above to re-expose it.
     # skills.register(registrar, client_factory)
     usage.register(registrar, client_factory)
+    runs.register(registrar, client_factory)
     schedule.register(registrar, client_factory, get_caller_from_context)
     teams_channel.register(registrar, client_factory, get_caller_from_context)
 
