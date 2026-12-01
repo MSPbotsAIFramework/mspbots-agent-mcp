@@ -35,6 +35,8 @@ EXPECTED_TOOLS = {
     ),
     # usage (PRD-18216)
     "mspbotsagent_get_usage_overview": (set(), {"readOnlyHint"}),
+    "mspbotsagent_list_runs": (set(), {"readOnlyHint"}),
+    "mspbotsagent_get_run": ({"agent_id", "run_id", "thread_id"}, {"readOnlyHint"}),
     # schedule (PRD-22270) -- exact name, no prefix: interruptOn matches on it
     "schedule_resume": ({"key", "reason"}, {"idempotentHint"}),
     # teams channel gate (PRD-22059)
