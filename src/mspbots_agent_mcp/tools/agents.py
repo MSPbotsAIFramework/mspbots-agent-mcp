@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
@@ -77,6 +78,8 @@ _AGENT_DETAIL_FIELDS = (
     "prompt",
     "status",
     "active",
+    "archived",
+    "archivedAt",
     "permission",
     "interruptOn",
     "review",
@@ -293,6 +296,183 @@ def _platform_failure(reply: Any) -> str | None:
     text = str(reply.get("error") or "request refused")
     code = "not_found" if "not found" in text.lower() else "invalid_argument"
     return error_envelope(code, text, False)
+
+
+# PRD-22579: upload_agent and validate_agent take exactly the same parameters (one definition).
+_P_NAME = Annotated[str, Field(description="Agent name — required, must be unique in the tenant.")]
+
+_P_MODEL = Annotated[str, Field(description='Model id, e.g. "azure/gpt-5.4" — required.')]
+
+_P_PROMPT = Annotated[str | None, Field(description=f"System prompt / instructions. {PROMPT_PARAM_SENTENCE}")]
+
+_P_DESCRIPTION = Annotated[str | None, Field(description="Short description.")]
+
+_P_PERMISSION = Annotated[
+    dict | None,
+    Field(
+        description=(
+            'Map of tool -> "allow" | "ask" | "deny", same keys and rules as '
+            "mspbotsagent_upsert_agent_permissions' `permission` parameter. Omit to "
+            "get the platform's restricted default, not full autonomy."
+        )
+    ),
+]
+
+_P_INTERRUPT_ON = Annotated[
+    dict | None,
+    Field(
+        description=(
+            "Same shape as mspbotsagent_upsert_agent_permissions' `interrupt_on`: "
+            'map of tool -> true, or {"allowed_decisions": [...], "description": "..."}.'
+        )
+    ),
+]
+
+_P_REVIEW = Annotated[
+    dict | None,
+    Field(
+        description=(
+            'Self-review config: {"rules": [{"rubric": "...", "name": "...", '
+            '"description": "...", "triggers": [...]}], "max_iterations": int}. '
+            "Every rule needs a non-empty `rubric`; omit to leave self-review off."
+        )
+    ),
+]
+
+_P_APPROVAL = Annotated[
+    dict | None,
+    Field(
+        description=(
+            'Human-approval gates: {"rules": [{"name": "...", "intent": "...", '
+            '"triggers": [...], "tools": [...], "decisions": ["approve", "reject"]}]}. '
+            "Omit for no approval gates."
+        )
+    ),
+]
+
+_P_STEPS = Annotated[int | None, Field(description="Max reasoning steps per run.")]
+
+_P_TOOL_CALL_LIMIT = Annotated[int | None, Field(description="Max tool calls per run.")]
+
+_P_RECURSION_LIMIT = Annotated[int | None, Field(description="Max recursion depth per run.")]
+
+_P_OWNERS = Annotated[
+    list[str] | None,
+    Field(
+        description=(
+            "User ids of the tenant who own the agent. Optional when you are "
+            "signed in as a person (you become the owner and creator); required "
+            "when connected with the workspace key alone."
+        )
+    ),
+]
+
+_P_CONNECTORS = Annotated[
+    list[str] | None,
+    Field(
+        description=(
+            "Connectors to select for the agent: the `id` or `integration` key from "
+            "mspbotsagent_get_connectors. Each must be installed for the tenant, "
+            "otherwise the whole upload is refused and nothing is created. Max 20."
+        )
+    ),
+]
+
+_P_TRIGGERS = Annotated[
+    list[dict] | None,
+    Field(
+        description=(
+            "Triggers to create, same field names as mspbotsagent_upsert_trigger: "
+            "{name, prompt, type, schedule?, timezone?, trigger_integration?, "
+            "trigger_events?, expires_in_days?}. No `enabled` or `run`. Validated "
+            "before anything is created. Max 10."
+        )
+    ),
+]
+
+
+@dataclass
+class _Prechecked:
+    client: AgentClient
+    permission: dict | None
+    interrupt_on: dict | None
+    connectors: list[dict]
+
+
+async def _precheck_upload(
+    client_factory: Callable[[], AgentClient | None],
+    *,
+    name: str,
+    model: str,
+    permission: dict | None,
+    interrupt_on: dict | None,
+    review: dict | None,
+    connectors: list[str] | None,
+    triggers: list[dict] | None,
+) -> tuple[_Prechecked | None, str | None]:
+    """Every check upload_agent runs before it creates anything (PRD-22561, PRD-22579).
+
+    Shared with validate_agent so both give the same error text. Read-only: catalog GETs only.
+    Returns (checked inputs, None) or (None, error envelope).
+    """
+    if not name or not name.strip():
+        return None, error_envelope("invalid_argument", "name is required", False)
+    if not model or not model.strip():
+        return None, error_envelope("invalid_argument", "model is required", False)
+
+    client = client_factory()
+    if client is None:
+        return None, NO_TOKEN
+
+    permission = _normalize_legacy_tool_keys(permission)
+    interrupt_on = _normalize_legacy_tool_keys(interrupt_on)
+    bad_ids = _invalid_bare_tool_ids(permission) + _invalid_bare_tool_ids(interrupt_on)
+    if bad_ids:
+        return None, error_envelope(
+            "invalid_argument",
+            f"Not a recognized built-in tool id: {', '.join(sorted(set(bad_ids)))}. "
+            f"Built-ins are: {', '.join(sorted(_KNOWN_BUILTIN_TOOL_IDS))}. A connector "
+            "tool id must be in \"vendor.action\" form (e.g. \"qbo.createInvoice\") — "
+            "call mspbotsagent_get_connectors first to find the real key.",
+            False,
+        )
+    if review is not None:
+        missing = _rules_missing_rubric(review.get("rules") if isinstance(review, dict) else None)
+        if missing:
+            return None, error_envelope(
+                "invalid_argument",
+                f"review.rules[{', '.join(map(str, missing))}] missing a non-empty "
+                "`rubric`. Every rule needs one — the platform discards the whole "
+                "evaluation otherwise.",
+                False,
+            )
+
+    # PRD-22561: validate connectors and triggers against read-only catalog calls before the
+    # agent is created, so a bad entry leaves nothing behind.
+    resolved_connectors: list[dict] = []
+    if connectors:
+        try:
+            catalog = await client.get("/api/capabilities/connectors/catalog")
+        except AgentError as e:
+            return None, e.to_envelope()
+        resolved_connectors, problem = resolve_connectors(
+            [c for c in (catalog or {}).get("data") or [] if isinstance(c, dict)], connectors
+        )
+        if problem:
+            return None, error_envelope("invalid_argument", problem, False)
+    if triggers:
+        trigger_catalog = None
+        if any(isinstance(t, dict) and t.get("type") == "event" for t in triggers):
+            try:
+                trigger_catalog = (
+                    ((await client.get("/api/tasks/trigger-catalog")) or {}).get("data") or {}
+                ).get("list")
+            except AgentError as e:
+                return None, e.to_envelope()
+        problem = validate_triggers(triggers, trigger_catalog)
+        if problem:
+            return None, error_envelope("invalid_argument", problem, False)
+    return _Prechecked(client, permission, interrupt_on, resolved_connectors), None
 
 
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
@@ -740,83 +920,20 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     @mcp.tool()
     @append_to_doc(UPLOAD_DESCRIPTION_SENTENCE)
     async def mspbotsagent_upload_agent(
-        name: Annotated[str, Field(description="Agent name — required, must be unique in the tenant.")],
-        model: Annotated[str, Field(description='Model id, e.g. "azure/gpt-5.4" — required.')],
-        prompt: Annotated[str | None, Field(description=f"System prompt / instructions. {PROMPT_PARAM_SENTENCE}")] = None,
-        description: Annotated[str | None, Field(description="Short description.")] = None,
-        permission: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    'Map of tool -> "allow" | "ask" | "deny", same keys and rules as '
-                    "mspbotsagent_upsert_agent_permissions' `permission` parameter. Omit to "
-                    "get the platform's restricted default, not full autonomy."
-                )
-            ),
-        ] = None,
-        interrupt_on: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    "Same shape as mspbotsagent_upsert_agent_permissions' `interrupt_on`: "
-                    'map of tool -> true, or {"allowed_decisions": [...], "description": "..."}.'
-                )
-            ),
-        ] = None,
-        review: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    'Self-review config: {"rules": [{"rubric": "...", "name": "...", '
-                    '"description": "...", "triggers": [...]}], "max_iterations": int}. '
-                    "Every rule needs a non-empty `rubric`; omit to leave self-review off."
-                )
-            ),
-        ] = None,
-        approval: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    'Human-approval gates: {"rules": [{"name": "...", "intent": "...", '
-                    '"triggers": [...], "tools": [...], "decisions": ["approve", "reject"]}]}. '
-                    "Omit for no approval gates."
-                )
-            ),
-        ] = None,
-        steps: Annotated[int | None, Field(description="Max reasoning steps per run.")] = None,
-        tool_call_limit: Annotated[int | None, Field(description="Max tool calls per run.")] = None,
-        recursion_limit: Annotated[int | None, Field(description="Max recursion depth per run.")] = None,
-        owners: Annotated[
-            list[str] | None,
-            Field(
-                description=(
-                    "User ids of the tenant who own the agent. Optional when you are "
-                    "signed in as a person (you become the owner and creator); required "
-                    "when connected with the workspace key alone."
-                )
-            ),
-        ] = None,
-        connectors: Annotated[
-            list[str] | None,
-            Field(
-                description=(
-                    "Connectors to select for the agent: the `id` or `integration` key from "
-                    "mspbotsagent_get_connectors. Each must be installed for the tenant, "
-                    "otherwise the whole upload is refused and nothing is created. Max 20."
-                )
-            ),
-        ] = None,
-        triggers: Annotated[
-            list[dict] | None,
-            Field(
-                description=(
-                    "Triggers to create, same field names as mspbotsagent_upsert_trigger: "
-                    "{name, prompt, type, schedule?, timezone?, trigger_integration?, "
-                    "trigger_events?, expires_in_days?}. No `enabled` or `run`. Validated "
-                    "before anything is created. Max 10."
-                )
-            ),
-        ] = None,
+        name: _P_NAME,
+        model: _P_MODEL,
+        prompt: _P_PROMPT = None,
+        description: _P_DESCRIPTION = None,
+        permission: _P_PERMISSION = None,
+        interrupt_on: _P_INTERRUPT_ON = None,
+        review: _P_REVIEW = None,
+        approval: _P_APPROVAL = None,
+        steps: _P_STEPS = None,
+        tool_call_limit: _P_TOOL_CALL_LIMIT = None,
+        recursion_limit: _P_RECURSION_LIMIT = None,
+        owners: _P_OWNERS = None,
+        connectors: _P_CONNECTORS = None,
+        triggers: _P_TRIGGERS = None,
     ) -> str:
         """Upload a locally built agent definition as a new, inactive draft in
         the caller's own tenant — at minimum a name and a model.
@@ -843,63 +960,20 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         `failed` on that agent id with mspbotsagent_set_connector_tools or
         mspbotsagent_upsert_trigger, and do not upload again.
         """
-        if not name or not name.strip():
-            return error_envelope("invalid_argument", "name is required", False)
-        if not model or not model.strip():
-            return error_envelope("invalid_argument", "model is required", False)
-
-        client = client_factory()
-        if client is None:
-            return NO_TOKEN
-
-        permission = _normalize_legacy_tool_keys(permission)
-        interrupt_on = _normalize_legacy_tool_keys(interrupt_on)
-        bad_ids = _invalid_bare_tool_ids(permission) + _invalid_bare_tool_ids(interrupt_on)
-        if bad_ids:
-            return error_envelope(
-                "invalid_argument",
-                f"Not a recognized built-in tool id: {', '.join(sorted(set(bad_ids)))}. "
-                f"Built-ins are: {', '.join(sorted(_KNOWN_BUILTIN_TOOL_IDS))}. A connector "
-                "tool id must be in \"vendor.action\" form (e.g. \"qbo.createInvoice\") — "
-                "call mspbotsagent_get_connectors first to find the real key.",
-                False,
-            )
-        if review is not None:
-            missing = _rules_missing_rubric(review.get("rules") if isinstance(review, dict) else None)
-            if missing:
-                return error_envelope(
-                    "invalid_argument",
-                    f"review.rules[{', '.join(map(str, missing))}] missing a non-empty "
-                    "`rubric`. Every rule needs one — the platform discards the whole "
-                    "evaluation otherwise.",
-                    False,
-                )
-
-        # PRD-22561: validate connectors and triggers against read-only catalog calls before the
-        # agent is created, so a bad entry leaves nothing behind.
-        resolved_connectors: list[dict] = []
-        if connectors:
-            try:
-                catalog = await client.get("/api/capabilities/connectors/catalog")
-            except AgentError as e:
-                return e.to_envelope()
-            resolved_connectors, problem = resolve_connectors(
-                [c for c in (catalog or {}).get("data") or [] if isinstance(c, dict)], connectors
-            )
-            if problem:
-                return error_envelope("invalid_argument", problem, False)
-        if triggers:
-            trigger_catalog = None
-            if any(isinstance(t, dict) and t.get("type") == "event" for t in triggers):
-                try:
-                    trigger_catalog = (
-                        ((await client.get("/api/tasks/trigger-catalog")) or {}).get("data") or {}
-                    ).get("list")
-                except AgentError as e:
-                    return e.to_envelope()
-            problem = validate_triggers(triggers, trigger_catalog)
-            if problem:
-                return error_envelope("invalid_argument", problem, False)
+        checked, problem = await _precheck_upload(
+            client_factory,
+            name=name,
+            model=model,
+            permission=permission,
+            interrupt_on=interrupt_on,
+            review=review,
+            connectors=connectors,
+            triggers=triggers,
+        )
+        if checked is None:
+            return problem
+        client, permission, interrupt_on = checked.client, checked.permission, checked.interrupt_on
+        resolved_connectors = checked.connectors
 
         body: dict = {"name": name.strip(), "model": model.strip()}
         if prompt is not None:
@@ -980,12 +1054,69 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             out.update(partial=True, applied=applied, failed=failed)
         return dump_json(out)
 
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    async def mspbotsagent_validate_agent(
+        name: _P_NAME,
+        model: _P_MODEL,
+        prompt: _P_PROMPT = None,
+        description: _P_DESCRIPTION = None,
+        permission: _P_PERMISSION = None,
+        interrupt_on: _P_INTERRUPT_ON = None,
+        review: _P_REVIEW = None,
+        approval: _P_APPROVAL = None,
+        steps: _P_STEPS = None,
+        tool_call_limit: _P_TOOL_CALL_LIMIT = None,
+        recursion_limit: _P_RECURSION_LIMIT = None,
+        owners: _P_OWNERS = None,
+        connectors: _P_CONNECTORS = None,
+        triggers: _P_TRIGGERS = None,
+    ) -> str:
+        """Check an agent package BEFORE uploading it. Same parameters as
+        mspbotsagent_upload_agent; nothing is created or changed.
+
+        Runs every check upload_agent runs before creating an agent and returns
+        the same error text it would (a missing connector is named, a taken
+        name too); otherwise `valid: true`. See mspbotsagent_list_connections.
+        """
+        checked, problem = await _precheck_upload(
+            client_factory,
+            name=name,
+            model=model,
+            permission=permission,
+            interrupt_on=interrupt_on,
+            review=review,
+            connectors=connectors,
+            triggers=triggers,
+        )
+        if checked is None:
+            return problem
+        # Best effort: the platform refuses a duplicate name at create time with this same text.
+        wanted = name.strip()
+        try:
+            found = await checked.client.get("/api/agents", params={"search": wanted, "pageSize": 20})
+        except AgentError as e:
+            return e.to_envelope()
+        rows = ((found or {}).get("data") or {}).get("list") or []
+        if any(isinstance(r, dict) and r.get("name") == wanted for r in rows):
+            return error_envelope("invalid_argument", f'Agent "{wanted}" already exists', False)
+        return dump_json(
+            {
+                "valid": True,
+                "checked": ["name", "model", "connectors", "triggers"],
+                "message": (
+                    "The package passed every check upload_agent runs before creating an agent. "
+                    "Nothing was created or changed."
+                ),
+            }
+        )
+
     # PRD-22561 (INT case TC-AGTOFF-004): FastMCP drops undeclared arguments silently, so
     # `active: true` would have created an off agent without a word. Refuse unknown
     # arguments instead -- the error names the key (pydantic "Extra inputs are not permitted").
-    upload_args = mcp._tool_manager.get_tool("mspbotsagent_upload_agent").fn_metadata.arg_model
-    upload_args.model_config["extra"] = "forbid"
-    upload_args.model_rebuild(force=True)
+    for tool_name in ("mspbotsagent_upload_agent", "mspbotsagent_validate_agent"):
+        arg_model = mcp._tool_manager.get_tool(tool_name).fn_metadata.arg_model
+        arg_model.model_config["extra"] = "forbid"
+        arg_model.model_rebuild(force=True)
 
     # ----- update agent --------------------------------------------------
 
@@ -1183,4 +1314,41 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 "new_version": new_version,
                 "message": message,
             }
+        )
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=True
+        )
+    )
+    async def mspbotsagent_archive_agent(
+        agent_id: Annotated[str, Field(description="Switched-off agent to archive.")],
+    ) -> str:
+        """Archive a switched-off agent: it disappears from the agent lists.
+
+        WRITE TOOL. The agent no longer appears in mspbotsagent_list_agents or the
+        Agent Hub list and runs nothing; versions, runs and cost are kept, and
+        mspbotsagent_get_agent still returns it marked archived. Only a switched-off
+        agent can be archived (switch it off in Agent Hub first; this tool never does).
+        Owner, or a workspace admin if the agent has no owner. No restore.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            reply = await client.post(f"/api/agents/{agent_id}/archive", {})
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = (reply or {}).get("data") or {}
+        changed = bool(data.get("changed"))
+        message = (
+            "Agent archived; it no longer appears in the agent lists. Its history is kept."
+            if changed
+            else "Agent was already archived; nothing was changed."
+        )
+        return dump_json(
+            {"agent_id": agent_id, "archived": True, "changed": changed, "message": message}
         )
