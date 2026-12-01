@@ -122,3 +122,12 @@ async def test_annotations_and_version_validation():
     for bad in (0, "abc"):
         with pytest.raises(Exception):
             await mcp.call_tool("mspbotsagent_rollback_agent", {"agent_id": "a", "version": bad})
+
+
+@pytest.mark.asyncio
+async def test_list_versions_marks_a_version_applied_with_a_confirmation_value():
+    """PRD-22577 (AC2): the confirmed change is visible in the history from Claude."""
+    confirmed = {**_v(2), "confirmedVia": "confirmation_value"}
+    client = FakeClient(get_reply=_timeline(confirmed, _v(1)))
+    out = await call("mspbotsagent_list_versions", client, agent_id="a1")
+    assert [v["confirmed"] for v in out["versions"]] == [True, False]
