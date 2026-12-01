@@ -56,6 +56,8 @@ EXPECTED_TOOLS = {
     "mspbotsagent_get_agent_evaluation": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_evaluation": ({"agent_id", "rules"}, {"idempotentHint"}),
     "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
+    "mspbotsagent_list_versions": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_rollback_agent": ({"agent_id", "version"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_approval": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_approval": ({"agent_id", "rules"}, {"idempotentHint"}),
     # agent inventory: list / read / upload (PRD-22084)

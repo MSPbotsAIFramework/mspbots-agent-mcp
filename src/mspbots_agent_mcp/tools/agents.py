@@ -255,6 +255,46 @@ def _connector_ref(row: dict) -> dict:
     return {k: row.get(k) for k in ("id", "name", "integration")}
 
 
+# PRD-22580: the platform's `where` label of a version row -> what the tool shows.
+_THROUGH = {
+    "settings": "Agent Hub",
+    "builder_chat": "Agent Hub builder chat",
+    "connector": "MCP",
+    "api": "API",
+}
+
+
+def _version_entries(entries: list, limit: int) -> tuple[list[dict], int]:
+    """Keep the version rows of the platform timeline (newest first), drop milestones."""
+    versions = [
+        e
+        for e in entries
+        if isinstance(e, dict) and e.get("kind") == "version" and e.get("version") is not None
+    ]
+    shown = [
+        {
+            "version": e["version"],
+            "id": e.get("id"),
+            "when": e.get("createdAt"),
+            "who": e.get("actorName") or e.get("actor"),
+            "through": _THROUGH.get(e.get("where"), "unknown"),
+            "summary": e.get("note"),
+            "category": e.get("category"),
+        }
+        for e in versions[:limit]
+    ]
+    return shown, len(versions)
+
+
+def _platform_failure(reply: Any) -> str | None:
+    """Error envelope for an HTTP 200 reply with success=false, else None."""
+    if not (isinstance(reply, dict) and reply.get("success") is False):
+        return None
+    text = str(reply.get("error") or "request refused")
+    code = "not_found" if "not found" in text.lower() else "invalid_argument"
+    return error_envelope(code, text, False)
+
+
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
 
     # ----- permissions -----------------------------------------------------
@@ -1066,3 +1106,81 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         if skills:
             out["skills"] = results
         return dump_json(out)
+
+    # ----- version history and rollback (PRD-22580) ------------------------
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    async def mspbotsagent_list_versions(
+        agent_id: Annotated[str, Field(description="Agent whose versions to list.")],
+        limit: Annotated[
+            int, Field(ge=1, le=100, description="Most recent versions to return.")
+        ] = 20,
+    ) -> str:
+        """List an agent's versions, newest first: who, when, through what, what changed.
+
+        The same history as the Versions list in Agent Hub. `version` is the number
+        to give to mspbotsagent_rollback_agent. On/off changes are not versions.
+        Returns versions, total and truncated.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            reply = await client.get(f"/api/agents/{agent_id}/timeline")
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = (reply or {}).get("data") or {}
+        shown, total = _version_entries(data.get("entries") or [], limit)
+        return dump_json({"versions": shown, "total": total, "truncated": total > len(shown)})
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=True
+        )
+    )
+    async def mspbotsagent_rollback_agent(
+        agent_id: Annotated[str, Field(description="Agent to roll back.")],
+        version: Annotated[
+            int,
+            Field(ge=1, description="Version number to restore, from mspbotsagent_list_versions."),
+        ],
+    ) -> str:
+        """Restore an earlier version as the agent's LIVE configuration.
+
+        WRITE TOOL. Replaces the current instructions, settings and skills with that
+        version's, recorded as a new version naming the person. Owners and the dev
+        role only. The agent stays switched on or off, and a run in progress is not
+        stopped. Use mspbotsagent_update_agent for other changes.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            reply = await client.post(f"/api/agents/{agent_id}/versions/{version}/restore", {})
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = (reply or {}).get("data") or {}
+        changed = bool(data.get("changed"))
+        previous = (data.get("previous") or {}).get("version")
+        new_version = data.get("version") if changed else None
+        message = (
+            f"Agent configuration is now equal to version {version}; "
+            f"recorded as version {new_version}."
+            if changed
+            else f"Agent already holds the content of version {version}; nothing was written."
+        )
+        return dump_json(
+            {
+                "changed": changed,
+                "restored_version": version,
+                "previous_version": previous,
+                "new_version": new_version,
+                "message": message,
+            }
+        )
