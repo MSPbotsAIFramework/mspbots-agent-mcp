@@ -78,6 +78,8 @@ _AGENT_DETAIL_FIELDS = (
     "prompt",
     "status",
     "active",
+    "archived",
+    "archivedAt",
     "permission",
     "interruptOn",
     "review",
@@ -1312,4 +1314,41 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 "new_version": new_version,
                 "message": message,
             }
+        )
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=True
+        )
+    )
+    async def mspbotsagent_archive_agent(
+        agent_id: Annotated[str, Field(description="Switched-off agent to archive.")],
+    ) -> str:
+        """Archive a switched-off agent: it disappears from the agent lists.
+
+        WRITE TOOL. The agent no longer appears in mspbotsagent_list_agents or the
+        Agent Hub list and runs nothing; versions, runs and cost are kept, and
+        mspbotsagent_get_agent still returns it marked archived. Only a switched-off
+        agent can be archived (switch it off in Agent Hub first; this tool never does).
+        Owner, or a workspace admin if the agent has no owner. No restore.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            reply = await client.post(f"/api/agents/{agent_id}/archive", {})
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = (reply or {}).get("data") or {}
+        changed = bool(data.get("changed"))
+        message = (
+            "Agent archived; it no longer appears in the agent lists. Its history is kept."
+            if changed
+            else "Agent was already archived; nothing was changed."
+        )
+        return dump_json(
+            {"agent_id": agent_id, "archived": True, "changed": changed, "message": message}
         )
