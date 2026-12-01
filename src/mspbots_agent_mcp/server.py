@@ -182,6 +182,10 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "mspbotsagent_list_sops browses the tenant's SOP library; "
             "mspbotsagent_list_agents/get_agent/upload_agent list/read/upload agents — upload "
             "creates an off draft only; "
+            # PRD-22577 (AC7): the confirmation step of update_agent, said where every client reads it.
+            "mspbotsagent_update_agent never changes a switched-on agent on the first call: it "
+            "returns the change list and a confirmation value; show the list to the person, ask "
+            "them, and call again with the value only after they confirm; "
             "mspbotsagent_list_connections/list_skills show what the tenant has connected and "
             "which skills exist, and mspbotsagent_validate_agent checks a package before upload "
             "without creating anything; "
