@@ -1,0 +1,139 @@
+[
+  {
+    "id": "TC-HELP-001",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given docs/help/connect-claude.md and the server's registered tools, When the test compares them, Then every registered tool name is in the page's tool table and every table name is registered.",
+    "precond": "pytest, no network.",
+    "steps": [
+      "Load the page table names.",
+      "Call list_tools() on create_mcp_server(Settings())."
+    ],
+    "expect": "The two name sets are equal.",
+    "priority": "P1",
+    "tests": [
+      "tests/test_help_page_tools.py::test_page_lists_every_registered_tool"
+    ],
+    "result": "untested",
+    "evidence": "Not run in design"
+  },
+  {
+    "id": "TC-HELP-002",
+    "ac": "AC4",
+    "dw": "DW4",
+    "type": "auto",
+    "text": "Given the page text, When scanned, Then there is no token-like string, key value, private IP, localhost or internal host name.",
+    "precond": "pytest.",
+    "steps": [
+      "Scan the page with the patterns of the test."
+    ],
+    "expect": "No match.",
+    "priority": "P1",
+    "tests": [
+      "tests/test_help_page_tools.py::test_page_has_no_secret_or_internal_address"
+    ],
+    "result": "untested",
+    "evidence": "Not run in design"
+  },
+  {
+    "id": "TC-HELP-003",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given the page text, When read by the test, Then it states that switching an agent on is done in Agent Hub and that a newly uploaded agent starts switched off.",
+    "precond": "pytest.",
+    "steps": [
+      "Search the page for the two statements."
+    ],
+    "expect": "Both statements are present.",
+    "priority": "P1",
+    "tests": [
+      "tests/test_help_page_tools.py::test_page_states_agent_hub_limits"
+    ],
+    "result": "untested",
+    "evidence": "Not run in design"
+  },
+  {
+    "id": "TC-HELP-004",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "Given a person who has never connected Claude and the published page, When they follow only the page to connect Claude Desktop to INT, Then Claude lists the MSPbots Agent tools and the person records on the card any unclear step.",
+    "precond": "Claude Desktop on a machine that has never connected; the INT address from the page (or given by QA lead if the page says to ask); a workspace login.",
+    "steps": [
+      "Open the page only.",
+      "Follow the Claude Desktop steps.",
+      "Ask Claude to list the agents.",
+      "Write on the card each step that was unclear, or 'none'."
+    ],
+    "expect": "Claude shows the workspace's agents; the card has the person's note.",
+    "priority": "P1",
+    "result": "untested",
+    "evidence": "Not run in design"
+  },
+  {
+    "id": "TC-HELP-005",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "Given the published page, When a first-time user follows only the Claude Code steps, Then Claude Code lists the MSPbots Agent tools.",
+    "precond": "Claude Code on a machine without the connection; INT address.",
+    "steps": [
+      "Follow the Claude Code steps.",
+      "Ask Claude Code to list the agents."
+    ],
+    "expect": "The agents of the workspace are listed.",
+    "priority": "P2",
+    "result": "untested",
+    "evidence": "Not run in design"
+  },
+  {
+    "id": "TC-HELP-006",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "Given PRD-22563 on INT, When a person opens Settings > Connect Claude in Agent Hub, Then it contains a link to https://docs.mspbots.ai/connectors/connect-claude/.",
+    "precond": "INT workspace with the New UI; PRD-22563 released on INT.",
+    "steps": [
+      "Open Settings > Connect Claude.",
+      "Select the help link."
+    ],
+    "expect": "The page opens at the connect-claude address.",
+    "priority": "P1",
+    "result": "untested",
+    "evidence": "Not run in design"
+  },
+  {
+    "id": "TC-HELP-007",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "Given PRD-22559 on INT and a Connector that cannot reach its vendor, When the error text is shown, Then it contains the link to the page.",
+    "precond": "INT; PRD-22559 released; a way to produce the error.",
+    "steps": [
+      "Produce the cannot-connect error.",
+      "Read the text."
+    ],
+    "expect": "The text contains the page link.",
+    "priority": "P1",
+    "result": "untested",
+    "evidence": "Not run in design"
+  },
+  {
+    "id": "TC-HELP-008",
+    "ac": "AC5",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "Given Claude Desktop pointed at a wrong address, When the user follows the 'if it does not connect' checks in order, Then the connection works after the address check.",
+    "precond": "INT, Claude Desktop with a deliberately wrong address.",
+    "steps": [
+      "Set a wrong address.",
+      "Follow the checks in order."
+    ],
+    "expect": "Connection succeeds after the address check.",
+    "priority": "P2",
+    "result": "untested",
+    "evidence": "Not run in design"
+  }
+]
