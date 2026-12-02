@@ -1,184 +1,184 @@
 [
-  {
-    "id": "TC-HELP-001",
-    "ac": "AC2",
-    "dw": "DW2",
-    "type": "auto",
-    "text": "Given docs/help/connect-claude.md and the server's registered tools, When the test compares them, Then every registered tool name is in the page's tool table and every table name is registered.",
-    "precond": "pytest, no network.",
-    "steps": [
-      "Load the page table names.",
-      "Call list_tools() on create_mcp_server(Settings())."
-    ],
-    "expect": "The two name sets are equal.",
-    "priority": "P1",
-    "tests": [
-      "tests/test_help_page_tools.py::test_page_lists_every_registered_tool"
-    ],
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_help_page_tools.py (3 passed), full suite 200 passed 8 skipped, on dev/PRD-22589 @ 31c94f1, 2026-12-01, dev07"
-  },
-  {
-    "id": "TC-HELP-002",
-    "ac": "AC4",
-    "dw": "DW4",
-    "type": "auto",
-    "text": "Given the page text, When scanned, Then there is no token-like string, key value, private IP, localhost or internal host name.",
-    "precond": "pytest.",
-    "steps": [
-      "Scan the page with the patterns of the test."
-    ],
-    "expect": "No match.",
-    "priority": "P1",
-    "tests": [
-      "tests/test_help_page_tools.py::test_page_has_no_secret_or_internal_address"
-    ],
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_help_page_tools.py (3 passed), full suite 200 passed 8 skipped, on dev/PRD-22589 @ 31c94f1, 2026-12-01, dev07"
-  },
-  {
-    "id": "TC-HELP-003",
-    "ac": "AC2",
-    "dw": "DW2",
-    "type": "auto",
-    "text": "Given the page text, When read by the test, Then it states that switching an agent on is done in Agent Hub and that a newly uploaded agent starts switched off.",
-    "precond": "pytest.",
-    "steps": [
-      "Search the page for the two statements."
-    ],
-    "expect": "Both statements are present.",
-    "priority": "P1",
-    "tests": [
-      "tests/test_help_page_tools.py::test_page_states_agent_hub_limits"
-    ],
-    "result": "pass",
-    "evidence": "uv run pytest tests/test_help_page_tools.py (3 passed), full suite 200 passed 8 skipped, on dev/PRD-22589 @ 31c94f1, 2026-12-01, dev07"
-  },
-  {
-    "id": "TC-HELP-004",
-    "ac": "AC1",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given a person who has never connected Claude and the published page, When they follow only the page (plus the INT address given on the card) to connect Claude Desktop to INT and sign in as themselves, Then Claude lists the MSPbots Agent tools and the person records on the card whether it connected and any unclear step.",
-    "precond": "Claude Desktop on a machine that has never connected; INT address https://agentint.mspbots.ai/apps/mb-ontology-app/mcp given by the card (not the page); an INT tenant login (2q is fine); PRD-22559 on INT. Human-only step for Tom Lan (QA), steps in the card comment 1600390000193936.",
-    "steps": [
-      "Open the page only.",
-      "Follow the Claude Desktop steps.",
-      "Ask Claude to list the agents.",
-      "Write on the card each step that was unclear, or 'none'."
-    ],
-    "expect": "Claude shows the workspace's agents; the card has the person's note.",
-    "priority": "P1",
-    "result": "untested",
-    "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
-  },
-  {
-    "id": "TC-HELP-005",
-    "ac": "AC1",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given the published page, When a first-time user follows only the Claude Code steps, Then Claude Code lists the MSPbots Agent tools.",
-    "precond": "Claude Code on a machine without the connection; INT address.",
-    "steps": [
-      "Follow the Claude Code steps.",
-      "Ask Claude Code to list the agents."
-    ],
-    "expect": "The agents of the workspace are listed.",
-    "priority": "P2",
-    "result": "untested",
-    "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
-  },
-  {
-    "id": "TC-HELP-008",
-    "ac": "AC5",
-    "dw": "DW1",
-    "type": "manual",
-    "text": "Given Claude Desktop pointed at a wrong address, When the user follows the 'if it does not connect' checks in order, Then the connection works after the address check.",
-    "precond": "INT, Claude Desktop with a deliberately wrong address.",
-    "steps": [
-      "Set a wrong address.",
-      "Follow the checks in order."
-    ],
-    "expect": "Connection succeeds after the address check.",
-    "priority": "P2",
-    "result": "untested",
-    "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
-  },
-  {
-    "id": "TC-HELP-009",
-    "ac": "AC2",
-    "dw": "DW2",
-    "type": "auto",
-    "text": "Given the published page https://docs.mspbots.ai/connectors/connect-claude/ and the tools the Connector server registers on main, When the page is fetched and compared, Then every registered tool name appears on the page, no unregistered tool name is in its tool table, and the page says switching an agent on is done in Agent Hub.",
-    "precond": "Network access to docs.mspbots.ai; repo main checked out; uv environment.",
-    "steps": [
-      "curl the published page and save the HTML.",
-      "List registered tool names with create_mcp_server(Settings()).list_tools().",
-      "Check each name is in the page text; check the Agent Hub sentence."
-    ],
-    "expect": "HTTP 200; every registered name is on the page; the Agent Hub sentence is present.",
-    "priority": "P1",
-    "result": "untested",
-    "evidence": "Rework r3: the page text changes, so this must be re-run on the republished live page. Earlier run on the previous page text: pass (2026-12-02, dev07).",
-    "tests": [
-      "live-page check script (one-off, not committed; output in evidence)"
-    ]
-  },
-  {
-    "id": "TC-HELP-010",
-    "ac": "AC4",
-    "dw": "DW4",
-    "type": "auto",
-    "text": "Given the published page, When its text is scanned, Then it contains no private IP, localhost, .internal host, token-like string, key value or real tenant id.",
-    "precond": "Network access to docs.mspbots.ai.",
-    "steps": [
-      "curl the published page.",
-      "Scan with the patterns of tests/test_help_page_tools.py (eyJ..., Bearer, X-API-Key value, 10.x.x.x, 192.168.x.x, localhost, .internal) and for UUID-shaped tenant ids."
-    ],
-    "expect": "No match.",
-    "priority": "P1",
-    "result": "untested",
-    "evidence": "Rework r3: the page text changes, so this must be re-run on the republished live page. Earlier run on the previous page text: pass (2026-12-02, dev07).",
-    "tests": [
-      "live-page check script (one-off, not committed; output in evidence)"
-    ]
-  },
-  {
-    "id": "TC-HELP-011",
-    "ac": "AC3",
-    "dw": "DW3",
-    "type": "auto",
-    "text": "Given docs/help/connect-claude.md, When the test reads it, Then it contains https://agent.mspbots.ai/apps/mb-ontology-app/mcp as the address to connect Claude to and does not contain connect.mspbots.ai.",
-    "precond": "pytest, no network.",
-    "steps": [
-      "Read the page source.",
-      "Search for the new address and for connect.mspbots.ai."
-    ],
-    "expect": "The new address is present; connect.mspbots.ai is absent.",
-    "priority": "P1",
-    "tests": [
-      "tests/test_help_page_tools.py::test_page_gives_mb_ontology_address"
-    ],
-    "result": "untested",
-    "evidence": "Designed in r3; dev leg writes the test and runs it."
-  },
-  {
-    "id": "TC-HELP-012",
-    "ac": "AC3",
-    "dw": "DW3",
-    "type": "auto",
-    "text": "Given the published page https://docs.mspbots.ai/connectors/connect-claude/, When fetched, Then the page text contains https://agent.mspbots.ai/apps/mb-ontology-app/mcp and no connect.mspbots.ai.",
-    "precond": "Network access to docs.mspbots.ai; the page republished after the merge.",
-    "steps": [
-      "curl the published page, strip HTML.",
-      "Search for the new address and for connect.mspbots.ai."
-    ],
-    "expect": "HTTP 200; new address present; connect.mspbots.ai absent.",
-    "priority": "P1",
-    "tests": [
-      "live-page check script (one-off, not committed; output in evidence)"
-    ],
-    "result": "untested",
-    "evidence": "Designed in r3; run after the wiki step republishes the page."
-  }
+ {
+  "id": "TC-HELP-001",
+  "ac": "AC2",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given docs/help/connect-claude.md and the server's registered tools, When the test compares them, Then every registered tool name is in the page's tool table and every table name is registered.",
+  "precond": "pytest, no network.",
+  "steps": [
+   "Load the page table names.",
+   "Call list_tools() on create_mcp_server(Settings())."
+  ],
+  "expect": "The two name sets are equal.",
+  "priority": "P1",
+  "tests": [
+   "tests/test_help_page_tools.py::test_page_lists_every_registered_tool"
+  ],
+  "result": "pass",
+  "evidence": "uv run pytest (204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+ },
+ {
+  "id": "TC-HELP-002",
+  "ac": "AC4",
+  "dw": "DW4",
+  "type": "auto",
+  "text": "Given the page text, When scanned, Then there is no token-like string, key value, private IP, localhost or internal host name.",
+  "precond": "pytest.",
+  "steps": [
+   "Scan the page with the patterns of the test."
+  ],
+  "expect": "No match.",
+  "priority": "P1",
+  "tests": [
+   "tests/test_help_page_tools.py::test_page_has_no_secret_or_internal_address"
+  ],
+  "result": "pass",
+  "evidence": "uv run pytest (204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+ },
+ {
+  "id": "TC-HELP-003",
+  "ac": "AC2",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given the page text, When read by the test, Then it states that switching an agent on is done in Agent Hub and that a newly uploaded agent starts switched off.",
+  "precond": "pytest.",
+  "steps": [
+   "Search the page for the two statements."
+  ],
+  "expect": "Both statements are present.",
+  "priority": "P1",
+  "tests": [
+   "tests/test_help_page_tools.py::test_page_states_agent_hub_limits"
+  ],
+  "result": "pass",
+  "evidence": "uv run pytest (204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+ },
+ {
+  "id": "TC-HELP-004",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given a person who has never connected Claude and the published page, When they follow only the page (plus the INT address given on the card) to connect Claude Desktop to INT and sign in as themselves, Then Claude lists the MSPbots Agent tools and the person records on the card whether it connected and any unclear step.",
+  "precond": "Claude Desktop on a machine that has never connected; INT address https://agentint.mspbots.ai/apps/mb-ontology-app/mcp given by the card (not the page); an INT tenant login (2q is fine); PRD-22559 on INT. Human-only step for Tom Lan (QA), steps in the card comment 1600390000193936.",
+  "steps": [
+   "Open the page only.",
+   "Follow the Claude Desktop steps.",
+   "Ask Claude to list the agents.",
+   "Write on the card each step that was unclear, or 'none'."
+  ],
+  "expect": "Claude shows the workspace's agents; the card has the person's note.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
+ },
+ {
+  "id": "TC-HELP-005",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given the published page, When a first-time user follows only the Claude Code steps, Then Claude Code lists the MSPbots Agent tools.",
+  "precond": "Claude Code on a machine without the connection; INT address.",
+  "steps": [
+   "Follow the Claude Code steps.",
+   "Ask Claude Code to list the agents."
+  ],
+  "expect": "The agents of the workspace are listed.",
+  "priority": "P2",
+  "result": "untested",
+  "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
+ },
+ {
+  "id": "TC-HELP-008",
+  "ac": "AC5",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given Claude Desktop pointed at a wrong address, When the user follows the 'if it does not connect' checks in order, Then the connection works after the address check.",
+  "precond": "INT, Claude Desktop with a deliberately wrong address.",
+  "steps": [
+   "Set a wrong address.",
+   "Follow the checks in order."
+  ],
+  "expect": "Connection succeeds after the address check.",
+  "priority": "P2",
+  "result": "untested",
+  "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
+ },
+ {
+  "id": "TC-HELP-009",
+  "ac": "AC2",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given the published page https://docs.mspbots.ai/connectors/connect-claude/ and the tools the Connector server registers on main, When the page is fetched and compared, Then every registered tool name appears on the page, no unregistered tool name is in its tool table, and the page says switching an agent on is done in Agent Hub.",
+  "precond": "Network access to docs.mspbots.ai; repo main checked out; uv environment.",
+  "steps": [
+   "curl the published page and save the HTML.",
+   "List registered tool names with create_mcp_server(Settings()).list_tools().",
+   "Check each name is in the page text; check the Agent Hub sentence."
+  ],
+  "expect": "HTTP 200; every registered name is on the page; the Agent Hub sentence is present.",
+  "priority": "P1",
+  "result": "pass",
+  "evidence": "2026-12-02 dev07: live page HTTP 200 (still the pre-r3 text): all 43 registered tools on the page, none missing; Agent Hub sentence present. Re-run after the wiki republish is the INT test leg's.",
+  "tests": [
+   "live-page check script (one-off, not committed; output in evidence)"
+  ]
+ },
+ {
+  "id": "TC-HELP-010",
+  "ac": "AC4",
+  "dw": "DW4",
+  "type": "auto",
+  "text": "Given the published page, When its text is scanned, Then it contains no private IP, localhost, .internal host, token-like string, key value or real tenant id.",
+  "precond": "Network access to docs.mspbots.ai.",
+  "steps": [
+   "curl the published page.",
+   "Scan with the patterns of tests/test_help_page_tools.py (eyJ..., Bearer, X-API-Key value, 10.x.x.x, 192.168.x.x, localhost, .internal) and for UUID-shaped tenant ids."
+  ],
+  "expect": "No match.",
+  "priority": "P1",
+  "result": "pass",
+  "evidence": "2026-12-02 dev07: live page (pre-r3 text) scanned with the test patterns plus UUID shape: no hits. Re-run after the wiki republish is the INT test leg's.",
+  "tests": [
+   "live-page check script (one-off, not committed; output in evidence)"
+  ]
+ },
+ {
+  "id": "TC-HELP-011",
+  "ac": "AC3",
+  "dw": "DW3",
+  "type": "auto",
+  "text": "Given docs/help/connect-claude.md, When the test reads it, Then it contains https://agent.mspbots.ai/apps/mb-ontology-app/mcp as the address to connect Claude to and does not contain connect.mspbots.ai.",
+  "precond": "pytest, no network.",
+  "steps": [
+   "Read the page source.",
+   "Search for the new address and for connect.mspbots.ai."
+  ],
+  "expect": "The new address is present; connect.mspbots.ai is absent.",
+  "priority": "P1",
+  "tests": [
+   "tests/test_help_page_tools.py::test_page_gives_mb_ontology_address"
+  ],
+  "result": "pass",
+  "evidence": "uv run pytest tests/test_help_page_tools.py::test_page_gives_mb_ontology_address passed (full suite 204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+ },
+ {
+  "id": "TC-HELP-012",
+  "ac": "AC3",
+  "dw": "DW3",
+  "type": "auto",
+  "text": "Given the published page https://docs.mspbots.ai/connectors/connect-claude/, When fetched, Then the page text contains https://agent.mspbots.ai/apps/mb-ontology-app/mcp and no connect.mspbots.ai.",
+  "precond": "Network access to docs.mspbots.ai; the page republished after the merge.",
+  "steps": [
+   "curl the published page, strip HTML.",
+   "Search for the new address and for connect.mspbots.ai."
+  ],
+  "expect": "HTTP 200; new address present; connect.mspbots.ai absent.",
+  "priority": "P1",
+  "tests": [
+   "live-page check script (one-off, not committed; output in evidence)"
+  ],
+  "result": "untested",
+  "evidence": "2026-12-02 dev07: live page still shows the old text (connect.mspbots.ai present, new address absent) because the wiki is republished after merge by the review leg and the daily publish; not a code failure. Re-run by the INT test leg after republish."
+ }
 ]
