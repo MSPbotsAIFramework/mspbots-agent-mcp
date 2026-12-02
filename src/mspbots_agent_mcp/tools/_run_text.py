@@ -86,13 +86,16 @@ def status_label(raw: Any) -> str:
     return _STATUS_LABEL.get(str(raw or "").lower(), str(raw) if raw else "unknown")
 
 
-def trigger_kind(run: dict) -> str:
-    """live | rehearsal | test. Assumption (PRD-22578 open question 1): rehearsal is run origin
-    `rehearsal`; the platform marks test and build runs with origin `test` / `build` or a scenario."""
-    origin = str(run.get("origin") or "").lower()
-    if origin == "rehearsal":
+def trigger_kind(*sources: dict | None) -> str:
+    """live | rehearsal | test, for one run. The list row and the run detail carry different
+    fields (the detail has `testMode` and no `origin`), so both tools pass every record they hold
+    and get the same answer (PRD-22578 r2). `rehearsal` is origin `rehearsal`; a test or build run is
+    `testMode`, origin `test` / `build`, a scenario or supervised."""
+    runs = [r for r in sources if isinstance(r, dict)]
+    origins = {str(r.get("origin") or "").lower() for r in runs}
+    if "rehearsal" in origins:
         return "rehearsal"
-    if origin in ("test", "build") or run.get("scenario") or run.get("supervised"):
+    if origins & {"test", "build"} or any(r.get("testMode") or r.get("scenario") or r.get("supervised") for r in runs):
         return "test"
     return "live"
 
@@ -113,7 +116,7 @@ def cost_text(detail: dict | None) -> str:
 def run_line(n: int, row: dict, detail: dict | None) -> str:
     approval = row.get("approval")
     waiting = "yes" if approval else "no"
-    kind = trigger_kind(row)
+    kind = trigger_kind(row, detail)
     return (
         f"{n}. {start_time(row.get('createdAt'))}  {status_label(row.get('status'))}  {kind}  "
         f"{cost_text(detail)}  approvals waiting: {waiting}  "
@@ -156,14 +159,31 @@ def approvals_block(decision: Any) -> list[str]:
         return ["Approvals waiting: none"]
     state = "can be decided by the caller" if decision.get("decidable", True) else "only an owner can decide"
     lines = [f"Approvals waiting: {len(items)} ({state}; this tool cannot decide)"]
-    for i, it in enumerate(items, 1):
+    lines.extend(_approval_lines(items))
+    return lines
+
+
+def _approval_lines(items: list) -> list[str]:
+    """One numbered line per pending action. The platform shape is
+    `interrupts[].value.action_requests[{name, args, description}]`; a flat `{action, args}` item is
+    still accepted. An interrupt with no named action prints as a bare "tool call"."""
+    lines: list[str] = []
+    for it in items:
         it = it if isinstance(it, dict) else {}
-        name = it.get("action") or it.get("name") or it.get("tool") or "tool call"
-        args = it.get("args")
-        line = f"{i}. {short(name, 120)}"
-        if args:
-            line += f" with {short(args)}"
-        lines.append(line)
+        value = it.get("value") if isinstance(it.get("value"), dict) else {}
+        requests = [r for r in (value.get("action_requests") or []) if isinstance(r, dict)] or [it]
+        for req in requests:
+            name = req.get("action") or req.get("name") or req.get("tool") or "tool call"
+            args = req.get("args")
+            questions = args.get("questions") if isinstance(args, dict) else None
+            line = f"{len(lines) + 1}. {short(name, 120)}"
+            if questions:
+                line += f" asks {short(questions)}"
+            elif args:
+                line += f" with {short(args)}"
+            if req.get("description"):
+                line += f" - {short(req['description'], 200)}"
+            lines.append(line)
     return lines
 
 

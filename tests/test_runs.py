@@ -92,6 +92,17 @@ async def test_list_runs_filters_pass_through_and_validation():
 
 
 @pytest.mark.asyncio
+async def test_list_runs_stopped_empty_page_says_page_only():
+    # PRD-22578 r3 (TC16): the stopped filter is applied after the page, so an empty result must say so
+    rows = [_row(i) for i in range(1, 10)]
+    client = FakeClient({"list": rows, "total": 28, "page": 1})
+    out = await call("mspbotsagent_list_runs", client, status="stopped", agent_id="a1")
+    assert out.startswith("No runs found")
+    assert "matched within this page only" in out and "28" in out and "page" in out and "since" in out
+    assert len(client.gets) == 1 and client.writes == []
+
+
+@pytest.mark.asyncio
 async def test_list_runs_waiting_approval_maps_to_attention():
     client = FakeClient({"list": [], "total": 0})
     await call("mspbotsagent_list_runs", client, status="waiting_approval")
@@ -139,6 +150,31 @@ async def test_get_run_masks_secrets_everywhere():
                  "eyJhbGciOi", "zzzzzzzzzz1", "sk-abcdefghijk"):
         assert leak not in out, leak
     assert "***" in out
+
+
+@pytest.mark.asyncio
+async def test_get_run_trigger_kind_uses_test_mode_like_list_runs():
+    # TC14: the detail has testMode and no origin; the list row has origin chat but the same run is a test run.
+    detail = {**_detail(), "testMode": True}
+    detail.pop("origin")
+    client = FakeClient(listing={"list": [_row(1, origin="test")], "total": 1}, details={"r1": detail})
+    listed = await call("mspbotsagent_list_runs", client, agent_id="a1")
+    got = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert "  test  " in listed and "trigger test," in got
+    live = FakeClient(details={"r1": {**_detail(), "testMode": False}})
+    assert "trigger live," in await call("mspbotsagent_get_run", live, agent_id="a1", run_id="r1", thread_id="t1")
+
+
+@pytest.mark.asyncio
+async def test_get_run_approvals_read_action_requests_of_platform_decision():
+    # TC15: shape of the INT decision read (secrets replaced by fake values).
+    decision = {"decidable": True, "interrupts": [{"id": "i1", "value": {"action_requests": [
+        {"name": "send_email", "args": {"to": "x@y.z", "api_key": "AKIA-FAKE-999"}, "description": "Send the reply"},
+        {"name": "ask_user", "args": {"questions": [{"question": "Which queue?"}]}}]}}]}
+    client = FakeClient(details={"r1": _detail()}, decision=decision)
+    out = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert "1. send_email with" in out and "Send the reply" in out and "2. ask_user asks" in out and "Which queue?" in out
+    assert "tool call" not in out and "AKIA-FAKE-999" not in out
 
 
 def test_mask_helpers():
