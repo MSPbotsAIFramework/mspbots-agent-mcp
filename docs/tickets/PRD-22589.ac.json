@@ -59,8 +59,8 @@
     "ac": "AC1",
     "dw": "DW1",
     "type": "manual",
-    "text": "Given a person who has never connected Claude and the published page, When they follow only the page to connect Claude Desktop to INT, Then Claude lists the MSPbots Agent tools and the person records on the card any unclear step.",
-    "precond": "Claude Desktop on a machine that has never connected; the INT address from the page (or given by QA lead if the page says to ask); a workspace login.",
+    "text": "Given a person who has never connected Claude and the published page, When they follow only the page (plus the INT address given on the card) to connect Claude Desktop to INT and sign in as themselves, Then Claude lists the MSPbots Agent tools and the person records on the card whether it connected and any unclear step.",
+    "precond": "Claude Desktop on a machine that has never connected; INT address https://agentint.mspbots.ai/apps/mb-ontology-app/mcp given by the card (not the page); an INT tenant login (2q is fine); PRD-22559 on INT. Human-only step for Tom Lan (QA), steps in the card comment 1600390000193936.",
     "steps": [
       "Open the page only.",
       "Follow the Claude Desktop steps.",
@@ -85,38 +85,6 @@
     ],
     "expect": "The agents of the workspace are listed.",
     "priority": "P2",
-    "result": "untested",
-    "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
-  },
-  {
-    "id": "TC-HELP-006",
-    "ac": "AC3",
-    "dw": "DW3",
-    "type": "manual",
-    "text": "Given PRD-22563 on INT, When a person opens Settings > Connect Claude in Agent Hub, Then it contains a link to https://docs.mspbots.ai/connectors/connect-claude/.",
-    "precond": "INT workspace with the New UI; PRD-22563 released on INT.",
-    "steps": [
-      "Open Settings > Connect Claude.",
-      "Select the help link."
-    ],
-    "expect": "The page opens at the connect-claude address.",
-    "priority": "P1",
-    "result": "untested",
-    "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
-  },
-  {
-    "id": "TC-HELP-007",
-    "ac": "AC3",
-    "dw": "DW3",
-    "type": "manual",
-    "text": "Given PRD-22559 on INT and a Connector that cannot reach its vendor, When the error text is shown, Then it contains the link to the page.",
-    "precond": "INT; PRD-22559 released; a way to produce the error.",
-    "steps": [
-      "Produce the cannot-connect error.",
-      "Read the text."
-    ],
-    "expect": "The text contains the page link.",
-    "priority": "P1",
     "result": "untested",
     "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
   },
@@ -150,8 +118,8 @@
     ],
     "expect": "HTTP 200; every registered name is on the page; the Agent Hub sentence is present.",
     "priority": "P1",
-    "result": "pass",
-    "evidence": "Live page https://docs.mspbots.ai/connectors/connect-claude/ fetched 2026-12-02 (HTTP 200, 140345 bytes, article text 7323 chars); scratch script compared page text with list_tools() of dev/PRD-22589 @ 0a5c97d (= main @ 4941110, 43 tools): MISSING on live page: []; 'switching an agent on is done in agent hub' True; 'starts switched off' True. Full suite uv run pytest: 203 passed, 8 skipped.",
+    "result": "untested",
+    "evidence": "Rework r3: the page text changes, so this must be re-run on the republished live page. Earlier run on the previous page text: pass (2026-12-02, dev07).",
     "tests": [
       "live-page check script (one-off, not committed; output in evidence)"
     ]
@@ -169,10 +137,48 @@
     ],
     "expect": "No match.",
     "priority": "P1",
-    "result": "pass",
-    "evidence": "Same live page text scanned for eyJ.., Bearer, X-API-Key value, 10.x/192.168.x/172.16-31.x, .internal, localhost, 127.0.0.1, mbk_.., UUID tenant id: forbidden hits: [] (empty).",
+    "result": "untested",
+    "evidence": "Rework r3: the page text changes, so this must be re-run on the republished live page. Earlier run on the previous page text: pass (2026-12-02, dev07).",
     "tests": [
       "live-page check script (one-off, not committed; output in evidence)"
     ]
+  },
+  {
+    "id": "TC-HELP-011",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "auto",
+    "text": "Given docs/help/connect-claude.md, When the test reads it, Then it contains https://agent.mspbots.ai/apps/mb-ontology-app/mcp as the address to connect Claude to and does not contain connect.mspbots.ai.",
+    "precond": "pytest, no network.",
+    "steps": [
+      "Read the page source.",
+      "Search for the new address and for connect.mspbots.ai."
+    ],
+    "expect": "The new address is present; connect.mspbots.ai is absent.",
+    "priority": "P1",
+    "tests": [
+      "tests/test_help_page_tools.py::test_page_gives_mb_ontology_address"
+    ],
+    "result": "untested",
+    "evidence": "Designed in r3; dev leg writes the test and runs it."
+  },
+  {
+    "id": "TC-HELP-012",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "auto",
+    "text": "Given the published page https://docs.mspbots.ai/connectors/connect-claude/, When fetched, Then the page text contains https://agent.mspbots.ai/apps/mb-ontology-app/mcp and no connect.mspbots.ai.",
+    "precond": "Network access to docs.mspbots.ai; the page republished after the merge.",
+    "steps": [
+      "curl the published page, strip HTML.",
+      "Search for the new address and for connect.mspbots.ai."
+    ],
+    "expect": "HTTP 200; new address present; connect.mspbots.ai absent.",
+    "priority": "P1",
+    "tests": [
+      "live-page check script (one-off, not committed; output in evidence)"
+    ],
+    "result": "untested",
+    "evidence": "Designed in r3; run after the wiki step republishes the page."
   }
 ]
