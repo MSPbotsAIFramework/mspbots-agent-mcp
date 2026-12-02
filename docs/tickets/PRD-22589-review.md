@@ -1,6 +1,6 @@
 # PRD-22589 · Code review
 
-Status: frozen @ fa8a4b6
+Status: frozen @ 474d1d2
 
 ## Round 1 · 2026-12-01 · reviewed dev/PRD-22589 fa8a4b6 (base 4f013ae)
 
@@ -11,3 +11,12 @@ Verdict: approved
 2. [suggestion] docs/help/connect-claude.md (tool table) — Hand-kept tool list; the test guards drift, but a generated list would remove the manual copy (already noted as a follow-up in the design).
 
 Checked: scope matches the technical design (page source + guard test, no server change); tool table equals registered tools (test passes, full suite 200 passed, 8 skipped, re-run on the review worktree); no secret, internal host or IP on the page; page states that switching an agent on is done in Agent Hub and that new uploads start switched off; no Chinese characters in the repo changes; README untouched; self-test evidence matches the branch code (docs-only commit after the tested sha).
+
+## Round 2 · 2026-12-02 · reviewed dev/PRD-22589 474d1d2 (base d5330fd)
+
+Verdict: approved
+
+### Findings
+1. [suggestion] docs/tickets/PRD-22589.md:160 — Round 1 suggestions still stand (INT address not on the page; hand-kept tool table). No new findings.
+
+Checked: the only change since base is one design-note line (docs only); the page source and guard test are already on main from round 1. Full suite re-run on this commit: 203 passed, 8 skipped. No Chinese characters in the diff. Done when 3 (links from PRD-22563 / PRD-22559) is outside this repo and stays a not-run case for the INT test leg.
