@@ -52,3 +52,10 @@ def test_page_states_agent_hub_limits():
     text = " ".join(_page().split()).lower()
     assert "switching an agent on is done in agent hub" in text
     assert "newly uploaded agent starts switched off" in text
+
+
+def test_page_gives_mb_ontology_address():
+    # PRD-22589 r3: the page gives the mb-ontology-app MCP address and no longer names the frozen Connector.
+    text = _page()
+    assert "https://agent.mspbots.ai/apps/mb-ontology-app/mcp" in text
+    assert "connect.mspbots.ai" not in text

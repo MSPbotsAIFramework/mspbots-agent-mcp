@@ -1,6 +1,6 @@
 # PRD-22589 · Code review
 
-Status: frozen @ 474d1d2 (round 3 appended)
+Status: frozen @ 7ea2d48 (round 4 appended)
 
 ## Round 1 · 2026-12-01 · reviewed dev/PRD-22589 fa8a4b6 (base 4f013ae)
 
@@ -29,3 +29,12 @@ Verdict: approved
 1. [suggestion] docs/tickets/PRD-22589-r2.md — Round 1 suggestions still stand (INT address not on the page; hand-kept tool table). No new findings.
 
 Checked: the only change since main is documentation and the case ledger (PRD-22589-r2.md, two superseding notes, TC-HELP-009 / TC-HELP-010 entries in the ac.json, which stays valid JSON); no code or page source changed; the live page https://docs.mspbots.ai/connectors/connect-claude/ answers HTTP 200; the evidence in the ledger matches the r2 document; no Chinese characters in the diff. Done when 1 and 3 stay not-run cases for a person / the INT test leg.
+
+## Round 4 · 2026-12-02 · reviewed dev/PRD-22589 7ea2d48 (base f48048a)
+
+Verdict: approved
+
+### Findings
+1. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestions still stand (hand-kept tool table). The INT address is intentionally not on the page; it comes from the card (Done when 1). No new findings.
+
+Checked: scope matches the r3 technical design (page source edit plus `test_page_gives_mb_ontology_address`, no server change); the page gives `https://agent.mspbots.ai/apps/mb-ontology-app/mcp` and `connect.mspbots.ai` appears nowhere (count 0); no token, key or internal host on the page; the "does not connect" checks no longer refer to the dashboard; full suite re-run on the review worktree: 204 passed, 8 skipped; no Chinese characters in the repo; README untouched; the ledger is valid JSON; self-test evidence (tested at 26e4e54) matches HEAD 7ea2d48, which only adds docs. Done when 1 stays a human step (Tom Lan, INT, waits on PRD-22559); the wiki step must republish the page because the text changed.
