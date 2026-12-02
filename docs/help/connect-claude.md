@@ -6,14 +6,15 @@ Use Claude Desktop or Claude Code to list, read, build and change the agents in 
 
 - You can sign in to your MSPbots Agent workspace.
 - Claude Desktop or Claude Code is installed on your computer.
-- You know which environment you are connecting to. Production uses the MSPbots Connector at `https://connect.mspbots.ai`. For a test environment, your MSPbots contact gives you the test address.
+- You know which environment you are connecting to. Production uses `https://agent.mspbots.ai/apps/mb-ontology-app/mcp`. For a test environment, your MSPbots contact gives you the test address.
 
-## Get your MCP URL
+## The address to connect to
 
-1. Open the Connector dashboard at [connect.mspbots.ai](https://connect.mspbots.ai) and sign in.
-2. Copy the MCP URL shown on the dashboard. Below it is written as `<your MCP URL>`.
+Claude connects to the Context Engine entry of MSPbots, the `mb-ontology-app` MCP. In production its address is:
 
-Keep the URL to yourself and do not paste it into tickets or chats. It is the address of your workspace.
+`https://agent.mspbots.ai/apps/mb-ontology-app/mcp`
+
+There is nothing to copy from a dashboard. Below it is written as `<your MCP URL>`. For a test environment, use the test address your MSPbots contact gives you instead. Each person signs in as themselves, so the address alone gives no access.
 
 ## Connect Claude Desktop
 
@@ -101,8 +102,8 @@ Claude normally asks you to approve each tool that changes something, so you see
 
 Check these in order:
 
-1. **Signed in as yourself.** Sign in to the Connector with your own MSPbots account and complete the sign-in Claude asks for.
-2. **Right address.** The MCP URL must be the one for the environment you want: production or the test address from your MSPbots contact. Copy it again from the dashboard and paste it in full.
+1. **Signed in as yourself.** Sign in with your own MSPbots account and complete the sign-in Claude asks for.
+2. **Right address.** The MCP URL must be the one for the environment you want: production or the test address from your MSPbots contact. Paste it again in full, with nothing added at the end.
 3. **Restart the client.** Quit Claude Desktop completely and open it again, or start a new Claude Code session.
 4. **Workspace connected.** Check in MSPbots Agent that the MSPbots Agent connector is connected for your workspace (Capabilities, Connectors).
 
