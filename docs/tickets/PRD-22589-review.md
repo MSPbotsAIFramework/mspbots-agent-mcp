@@ -1,6 +1,6 @@
 # PRD-22589 · Code review
 
-Status: frozen @ 474d1d2
+Status: frozen @ 474d1d2 (round 3 appended)
 
 ## Round 1 · 2026-12-01 · reviewed dev/PRD-22589 fa8a4b6 (base 4f013ae)
 
@@ -20,3 +20,12 @@ Verdict: approved
 1. [suggestion] docs/tickets/PRD-22589.md:160 — Round 1 suggestions still stand (INT address not on the page; hand-kept tool table). No new findings.
 
 Checked: the only change since base is one design-note line (docs only); the page source and guard test are already on main from round 1. Full suite re-run on this commit: 203 passed, 8 skipped. No Chinese characters in the diff. Done when 3 (links from PRD-22563 / PRD-22559) is outside this repo and stays a not-run case for the INT test leg.
+
+## Round 3 · 2026-12-02 · reviewed dev/PRD-22589 d79eeb0 (base 4941110)
+
+Verdict: approved
+
+### Findings
+1. [suggestion] docs/tickets/PRD-22589-r2.md — Round 1 suggestions still stand (INT address not on the page; hand-kept tool table). No new findings.
+
+Checked: the only change since main is documentation and the case ledger (PRD-22589-r2.md, two superseding notes, TC-HELP-009 / TC-HELP-010 entries in the ac.json, which stays valid JSON); no code or page source changed; the live page https://docs.mspbots.ai/connectors/connect-claude/ answers HTTP 200; the evidence in the ledger matches the r2 document; no Chinese characters in the diff. Done when 1 and 3 stay not-run cases for a person / the INT test leg.
