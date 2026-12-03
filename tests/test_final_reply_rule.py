@@ -66,7 +66,8 @@ async def test_only_the_two_agent_tools_carry_the_pointer():
     assert INSTRUCTIONS_PARAM_SENTENCE in update.inputSchema["properties"]["instructions"]["description"]
 
     for name, tool in tools.items():
-        if name in ("mspbotsagent_upload_agent", "mspbotsagent_update_agent"):
+        # PRD-22579: validate_agent shares upload_agent's parameters, including `prompt`.
+        if name in ("mspbotsagent_upload_agent", "mspbotsagent_update_agent", "mspbotsagent_validate_agent"):
             continue
         blob = json.dumps(tool.inputSchema) + (tool.description or "")
         assert FINAL_REPLY_HEADING not in blob, name
@@ -96,4 +97,5 @@ async def test_prompt_without_the_section_is_stored_exactly_as_sent():
     await mcp.call_tool("mspbotsagent_upload_agent", {"name": "n", "model": "m", "prompt": text})
     await mcp.call_tool("mspbotsagent_update_agent", {"agent_id": "a1", "instructions": text})
     assert client.posts[0][1]["prompt"] == text
-    assert client.puts[0][1]["prompt"] == text
+    # PRD-22577: update_agent sends the change to POST /api/agents/{id}/changes.
+    assert client.posts[1] == ("/api/agents/a1/changes", {"mode": "apply", "change": {"prompt": text}})

@@ -182,6 +182,13 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "mspbotsagent_list_sops browses the tenant's SOP library; "
             "mspbotsagent_list_agents/get_agent/upload_agent list/read/upload agents — upload "
             "creates an off draft only; "
+            # PRD-22577 (AC7): the confirmation step of update_agent, said where every client reads it.
+            "mspbotsagent_update_agent never changes a switched-on agent on the first call: it "
+            "returns the change list and a confirmation value; show the list to the person, ask "
+            "them, and call again with the value only after they confirm; "
+            "mspbotsagent_list_connections/list_skills show what the tenant has connected and "
+            "which skills exist, and mspbotsagent_validate_agent checks a package before upload "
+            "without creating anything; "
             "mspbotsagent_*_agent_twilio_tenant_config manage the tenant-editable slice of an "
             "agent's Twilio phone channel, not system settings. Typical flow: check connectors, then policy or SOP, "
             "then triggers. schedule_resume pauses the current run until a time. "
@@ -211,9 +218,11 @@ def create_mcp_server(settings: Settings) -> FastMCP:
 
     from .tools import (
         agents,
+        catalog,
         connectors,
         # skills,  # temporarily not exposed externally
         sop_author,
+        runs,
         schedule,
         sops,
         teams_channel,
@@ -223,6 +232,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     )
 
     connectors.register(registrar, client_factory)
+    catalog.register(registrar, client_factory)
     triggers.register(registrar, client_factory)
     agents.register(registrar, client_factory)
     sop_author.register(registrar, client_factory)
@@ -233,6 +243,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     # tools/skills.py; uncomment this line and the `skills` import above to re-expose it.
     # skills.register(registrar, client_factory)
     usage.register(registrar, client_factory)
+    runs.register(registrar, client_factory)
     schedule.register(registrar, client_factory, get_caller_from_context)
     teams_channel.register(registrar, client_factory, get_caller_from_context)
 

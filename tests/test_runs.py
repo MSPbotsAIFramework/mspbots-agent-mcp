@@ -1,0 +1,194 @@
+"""list_runs / get_run against a fake platform client (PRD-22578). No network."""
+
+import json
+
+import pytest
+from mcp.server.fastmcp import FastMCP
+
+from mspbots_agent_mcp.api_client import AgentError
+from mspbots_agent_mcp.tools import runs
+from mspbots_agent_mcp.tools._run_text import mask_text, mask_value
+
+
+class FakeClient:
+    def __init__(self, listing=None, details=None, decision=None, decision_error=None, error=None):
+        self.listing, self.details, self.decision = listing, details or {}, decision
+        self.decision_error, self.error = decision_error, error
+        self.gets, self.writes = [], []
+
+    async def get(self, path, params=None):
+        self.gets.append((path, params))
+        if self.error:
+            raise self.error
+        if path == "/api/agents/runs":
+            return {"success": True, "data": self.listing}
+        if path.endswith("/decision"):
+            if self.decision_error:
+                raise self.decision_error
+            return {"success": True, "data": self.decision or {"interrupts": [], "decidable": True}}
+        run_id = path.rsplit("/", 1)[1]
+        return {"success": True, "data": self.details[run_id]}
+
+    async def post(self, *a, **k):  # must never be called
+        self.writes.append(a)
+
+    put = patch = delete = post
+
+
+def _row(i, status="success", origin="chat", approval=None):
+    return {"runId": f"r{i}", "threadId": f"t{i}", "agentId": "a1", "agentName": "A", "status": status,
+            "origin": origin, "approval": approval, "createdAt": f"2026-12-01T09:0{i}:00.000Z"}
+
+
+def _detail(credits=0.42, unavailable=False, status="success", error=None, steps=None):
+    return {"status": status, "credits": credits, "creditsUnavailable": unavailable, "error": error,
+            "createdAt": "2026-12-01T09:00:00Z", "origin": "chat",
+            "steps": steps or [{"status": "success", "tools": ["look_up_ticket"], "paused": [], "output": {"text": "done"}}]}
+
+
+async def call(tool, client, **args):
+    mcp = FastMCP("t")
+    runs.register(mcp, lambda: client)
+    _, structured = await mcp.call_tool(tool, args)
+    return structured["result"]
+
+
+@pytest.mark.asyncio
+async def test_list_runs_lines_cost_kind_and_paging_cap():
+    rows = [_row(1, "error"), _row(2, origin="rehearsal"), _row(3, "interrupted", approval={"count": 1})]
+    client = FakeClient({"list": rows, "total": 3, "page": 1},
+                        {"r1": _detail(0.42), "r2": _detail(0.31), "r3": _detail(0.05)})
+    out = await call("mspbotsagent_list_runs", client, agent_id="a1", page_size=500)
+    assert client.gets[0][1]["pageSize"] == 20 and client.gets[0][1]["agentId"] == "a1"
+    lines = out.splitlines()
+    assert "3 shown of 3" in lines[0]
+    assert "failed" in lines[1] and "0.42 credits" in lines[1] and "live" in lines[1] and "approvals waiting: no" in lines[1]
+    assert "rehearsal" in lines[2] and "0.31 credits" in lines[2]
+    assert "waiting for approval" in lines[3] and "approvals waiting: yes" in lines[3]
+    assert "2026-12-01 09:01 UTC" in lines[1] and "run r1" in lines[1] and "thread t1" in lines[1]
+    assert "get_run" in lines[-1]
+    assert client.writes == []
+
+
+@pytest.mark.asyncio
+async def test_list_runs_cost_unavailable_never_zero():
+    client = FakeClient({"list": [_row(1), _row(2)], "total": 2},
+                        {"r1": _detail(None), "r2": _detail(0, unavailable=True)})
+    out = await call("mspbotsagent_list_runs", client)
+    assert out.count("cost unavailable") == 2 and "0.00" not in out
+
+
+@pytest.mark.asyncio
+async def test_list_runs_filters_pass_through_and_validation():
+    client = FakeClient({"list": [], "total": 0})
+    out = await call("mspbotsagent_list_runs", client, status="failed", since="2026-12-01", until="2026-12-02T00:00:00Z")
+    assert out.startswith("No runs found")
+    params = client.gets[0][1]
+    assert (params["filter"], params["since"], params["scope"]) == ("failed", "2026-12-01", "all")
+    bad = json.loads(await call("mspbotsagent_list_runs", client, status="nope"))
+    assert bad["error"]["code"] == "invalid_argument" and "waiting_approval" in bad["error"]["message"]
+    bad = json.loads(await call("mspbotsagent_list_runs", client, since="yesterday"))
+    assert bad["error"]["code"] == "invalid_argument"
+
+
+@pytest.mark.asyncio
+async def test_list_runs_stopped_empty_page_says_page_only():
+    # PRD-22578 r3 (TC16): the stopped filter is applied after the page, so an empty result must say so
+    rows = [_row(i) for i in range(1, 10)]
+    client = FakeClient({"list": rows, "total": 28, "page": 1})
+    out = await call("mspbotsagent_list_runs", client, status="stopped", agent_id="a1")
+    assert out.startswith("No runs found")
+    assert "matched within this page only" in out and "28" in out and "page" in out and "since" in out
+    assert len(client.gets) == 1 and client.writes == []
+
+
+@pytest.mark.asyncio
+async def test_list_runs_waiting_approval_maps_to_attention():
+    client = FakeClient({"list": [], "total": 0})
+    await call("mspbotsagent_list_runs", client, status="waiting_approval")
+    assert client.gets[0][1]["filter"] == "attention"
+
+
+@pytest.mark.asyncio
+async def test_get_run_steps_order_approvals_cost_and_error():
+    steps = [{"status": "success", "tools": ["look_up"], "paused": []},
+             {"status": "error", "tools": ["update_ticket"], "paused": []}]
+    client = FakeClient(details={"r1": _detail(0.42, status="error", error="connector returned 401", steps=steps)},
+                        decision={"interrupts": [{"action": "send_email", "args": {"to": "x@y.z"}}], "decidable": True})
+    out = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert out.index("look_up") < out.index("update_ticket")
+    assert "failed" in out and "0.42 credits" in out and "Error: connector returned 401" in out
+    assert "Approvals waiting: 1" in out and "send_email" in out and "cannot decide" in out
+    assert client.writes == []
+
+
+@pytest.mark.asyncio
+async def test_get_run_decision_failure_does_not_fail_the_tool():
+    client = FakeClient(details={"r1": _detail()}, decision_error=AgentError(500, "boom"))
+    out = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert "Approvals waiting: unavailable" in out and "0.42 credits" in out
+
+
+@pytest.mark.asyncio
+async def test_not_found_returns_envelope_and_no_data():
+    client = FakeClient(error=AgentError(404, "Run not found"))
+    for tool, args in (("mspbotsagent_get_run", dict(agent_id="a", run_id="r", thread_id="t")),
+                       ("mspbotsagent_list_runs", dict(agent_id="a"))):
+        out = json.loads(await call(tool, client, **args))
+        assert out["error"]["code"] == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_get_run_masks_secrets_everywhere():
+    secret_args = {"api_key": "AKIA-SECRET-123", "note": "use Bearer abcdef123456789 now",
+                   "nested": {"password": "hunter2", "k": "mbk_1234567890abcdef"}}
+    steps = [{"status": "success", "tools": ["call"], "paused": [], "output": {"text": "token=abc123secret and eyJhbGciOi.eyJzdWIiOjF9.sig_nature_x"}}]
+    client = FakeClient(details={"r1": _detail(error="failed with Authorization: Bearer zzzzzzzzzz1 sk-abcdefghijk", steps=steps)},
+                        decision={"interrupts": [{"action": "call", "args": secret_args}], "decidable": True})
+    out = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    for leak in ("AKIA-SECRET-123", "abcdef123456789", "hunter2", "mbk_1234567890abcdef", "abc123secret",
+                 "eyJhbGciOi", "zzzzzzzzzz1", "sk-abcdefghijk"):
+        assert leak not in out, leak
+    assert "***" in out
+
+
+@pytest.mark.asyncio
+async def test_get_run_trigger_kind_uses_test_mode_like_list_runs():
+    # TC14: the detail has testMode and no origin; the list row has origin chat but the same run is a test run.
+    detail = {**_detail(), "testMode": True}
+    detail.pop("origin")
+    client = FakeClient(listing={"list": [_row(1, origin="test")], "total": 1}, details={"r1": detail})
+    listed = await call("mspbotsagent_list_runs", client, agent_id="a1")
+    got = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert "  test  " in listed and "trigger test," in got
+    live = FakeClient(details={"r1": {**_detail(), "testMode": False}})
+    assert "trigger live," in await call("mspbotsagent_get_run", live, agent_id="a1", run_id="r1", thread_id="t1")
+
+
+@pytest.mark.asyncio
+async def test_get_run_approvals_read_action_requests_of_platform_decision():
+    # TC15: shape of the INT decision read (secrets replaced by fake values).
+    decision = {"decidable": True, "interrupts": [{"id": "i1", "value": {"action_requests": [
+        {"name": "send_email", "args": {"to": "x@y.z", "api_key": "AKIA-FAKE-999"}, "description": "Send the reply"},
+        {"name": "ask_user", "args": {"questions": [{"question": "Which queue?"}]}}]}}]}
+    client = FakeClient(details={"r1": _detail()}, decision=decision)
+    out = await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1")
+    assert "1. send_email with" in out and "Send the reply" in out and "2. ask_user asks" in out and "Which queue?" in out
+    assert "tool call" not in out and "AKIA-FAKE-999" not in out
+
+
+def test_mask_helpers():
+    assert mask_value({"X-API-Key": "k", "ok": "fine"}) == {"X-API-Key": "***", "ok": "fine"}
+    assert mask_text("plain text stays") == "plain text stays"
+    assert mask_value([{"client_secret": "s"}]) == [{"client_secret": "***"}]
+
+
+@pytest.mark.asyncio
+async def test_both_tools_are_read_only():
+    mcp = FastMCP("t")
+    runs.register(mcp, lambda: None)
+    tools = {t.name: t for t in await mcp.list_tools()}
+    for name in ("mspbotsagent_list_runs", "mspbotsagent_get_run"):
+        assert tools[name].annotations.readOnlyHint is True
+        assert len(tools[name].description) <= 500
+    assert "No Agent Platform credentials" in await call("mspbotsagent_get_run", None, agent_id="a", run_id="r", thread_id="t")

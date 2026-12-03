@@ -1,4 +1,7 @@
+import difflib
+import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
@@ -77,6 +80,8 @@ _AGENT_DETAIL_FIELDS = (
     "prompt",
     "status",
     "active",
+    "archived",
+    "archivedAt",
     "permission",
     "interruptOn",
     "review",
@@ -253,6 +258,307 @@ def _update_agent_problem(settings: Any, skills: Any) -> str | None:
 def _connector_ref(row: dict) -> dict:
     """get_agent's projection of one selected connector row."""
     return {k: row.get(k) for k in ("id", "name", "integration")}
+
+
+# PRD-22580: the platform's `where` label of a version row -> what the tool shows.
+_THROUGH = {
+    "settings": "Agent Hub",
+    "builder_chat": "Agent Hub builder chat",
+    "connector": "MCP",
+    "api": "API",
+}
+
+
+def _version_entries(entries: list, limit: int) -> tuple[list[dict], int]:
+    """Keep the version rows of the platform timeline (newest first), drop milestones."""
+    versions = [
+        e
+        for e in entries
+        if isinstance(e, dict) and e.get("kind") == "version" and e.get("version") is not None
+    ]
+    shown = [
+        {
+            "version": e["version"],
+            "id": e.get("id"),
+            "when": e.get("createdAt"),
+            "who": e.get("actorName") or e.get("actor"),
+            "through": _THROUGH.get(e.get("where"), "unknown"),
+            "summary": e.get("note"),
+            "category": e.get("category"),
+            # PRD-22577: applied with an update_agent confirmation value.
+            "confirmed": bool(e.get("confirmedVia")),
+        }
+        for e in versions[:limit]
+    ]
+    return shown, len(versions)
+
+
+def _platform_failure(reply: Any) -> str | None:
+    """Error envelope for an HTTP 200 reply with success=false, else None."""
+    if not (isinstance(reply, dict) and reply.get("success") is False):
+        return None
+    text = str(reply.get("error") or "request refused")
+    code = "not_found" if "not found" in text.lower() else "invalid_argument"
+    return error_envelope(code, text, False)
+
+
+# ----- update_agent change list (PRD-22577) ------------------------------------
+# The platform (POST /api/agents/{id}/changes) works out what would change and, on a
+# switched-on agent, keeps the change under a one-time confirmation value. This server
+# stays stateless: it only renders the platform's answer as text for the person.
+
+_INSTRUCTION_DIFF_LINES = 200
+
+
+def _shown(value: Any) -> str:
+    if value is None:
+        return "none"
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, (int, float)):
+        return str(value)
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _instruction_lines(before: Any, after: Any) -> list[str]:
+    """Removed / added lines with 2 lines of context, at most 200 lines."""
+    diff = [
+        line
+        for line in difflib.unified_diff(
+            str(before or "").splitlines(), str(after or "").splitlines(), n=2, lineterm=""
+        )
+        if not line.startswith(("---", "+++"))
+    ]
+    lines = ["   ..." if d.startswith("@@") else f"   {d[:1] or ' '} {d[1:]}" for d in diff]
+    if len(lines) > _INSTRUCTION_DIFF_LINES:
+        rest = sum(1 for d in diff[_INSTRUCTION_DIFF_LINES:] if d[:1] in "+-")
+        lines = lines[:_INSTRUCTION_DIFF_LINES] + [f"   ... {rest} more changed lines"]
+    return lines
+
+
+def _part_lines(n: int, part: dict) -> list[str]:
+    kind = part.get("part")
+    if kind == "instructions":
+        return [f"{n}. Instructions"] + _instruction_lines(part.get("before"), part.get("after"))
+    if kind == "setting":
+        return [f"{n}. Setting {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    if kind == "skill":
+        return [f"{n}. Skill {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    label = str(kind or "change").capitalize()
+    return [f"{n}. {label}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+
+
+def _render_change_list(data: dict, agent_id: str) -> str:
+    """The platform's preview answer as plain text: what would change and, for a
+    switched-on agent, the confirmation value and what Claude must do next."""
+    name = data.get("name") or agent_id
+    state = "switched on" if data.get("active") else "switched off"
+    parts = [p for p in data.get("parts") or [] if isinstance(p, dict)]
+    confirmation = data.get("confirmation") if isinstance(data.get("confirmation"), dict) else None
+    if data.get("dryRun"):
+        head = ["DRY RUN: nothing was changed.", f'Agent: "{name}" ({state}).']
+    elif confirmation:
+        head = [
+            f'NOT CHANGED YET: "{name}" is switched on.',
+            "This change waits for the person's confirmation.",
+        ]
+    else:
+        head = [f'Agent: "{name}" ({state}).']
+    if not parts:
+        return "\n".join(head + ["Nothing would change: the agent already has these values."])
+    lines = head + ["", f"Changes ({len(parts)}):"]
+    for n, part in enumerate(parts, 1):
+        lines += _part_lines(n, part)
+    if confirmation:
+        value = confirmation.get("value")
+        until = str(confirmation.get("expiresAt") or "")[11:16]
+        lines += [
+            "",
+            f"Confirmation value: {value} (one use, this agent and this change only, valid until {until} UTC)",
+            "",
+            "Show this change list to the person and ask whether to apply it. Only if they say yes,",
+            f'call mspbotsagent_update_agent again with agent_id and confirmation="{value}".',
+        ]
+    return "\n".join(lines)
+
+
+# PRD-22579: upload_agent and validate_agent take exactly the same parameters (one definition).
+_P_NAME = Annotated[str, Field(description="Agent name — required, must be unique in the tenant.")]
+
+_P_MODEL = Annotated[str, Field(description='Model id, e.g. "azure/gpt-5.4" — required.')]
+
+_P_PROMPT = Annotated[str | None, Field(description=f"System prompt / instructions. {PROMPT_PARAM_SENTENCE}")]
+
+_P_DESCRIPTION = Annotated[str | None, Field(description="Short description.")]
+
+_P_PERMISSION = Annotated[
+    dict | None,
+    Field(
+        description=(
+            'Map of tool -> "allow" | "ask" | "deny", same keys and rules as '
+            "mspbotsagent_upsert_agent_permissions' `permission` parameter. Omit to "
+            "get the platform's restricted default, not full autonomy."
+        )
+    ),
+]
+
+_P_INTERRUPT_ON = Annotated[
+    dict | None,
+    Field(
+        description=(
+            "Same shape as mspbotsagent_upsert_agent_permissions' `interrupt_on`: "
+            'map of tool -> true, or {"allowed_decisions": [...], "description": "..."}.'
+        )
+    ),
+]
+
+_P_REVIEW = Annotated[
+    dict | None,
+    Field(
+        description=(
+            'Self-review config: {"rules": [{"rubric": "...", "name": "...", '
+            '"description": "...", "triggers": [...]}], "max_iterations": int}. '
+            "Every rule needs a non-empty `rubric`; omit to leave self-review off."
+        )
+    ),
+]
+
+_P_APPROVAL = Annotated[
+    dict | None,
+    Field(
+        description=(
+            'Human-approval gates: {"rules": [{"name": "...", "intent": "...", '
+            '"triggers": [...], "tools": [...], "decisions": ["approve", "reject"]}]}. '
+            "Omit for no approval gates."
+        )
+    ),
+]
+
+_P_STEPS = Annotated[int | None, Field(description="Max reasoning steps per run.")]
+
+_P_TOOL_CALL_LIMIT = Annotated[int | None, Field(description="Max tool calls per run.")]
+
+_P_RECURSION_LIMIT = Annotated[int | None, Field(description="Max recursion depth per run.")]
+
+_P_OWNERS = Annotated[
+    list[str] | None,
+    Field(
+        description=(
+            "User ids of the tenant who own the agent. Optional when you are "
+            "signed in as a person (you become the owner and creator); required "
+            "when connected with the workspace key alone."
+        )
+    ),
+]
+
+_P_CONNECTORS = Annotated[
+    list[str] | None,
+    Field(
+        description=(
+            "Connectors to select for the agent: the `id` or `integration` key from "
+            "mspbotsagent_get_connectors. Each must be installed for the tenant, "
+            "otherwise the whole upload is refused and nothing is created. Max 20."
+        )
+    ),
+]
+
+_P_TRIGGERS = Annotated[
+    list[dict] | None,
+    Field(
+        description=(
+            "Triggers to create, same field names as mspbotsagent_upsert_trigger: "
+            "{name, prompt, type, schedule?, timezone?, trigger_integration?, "
+            "trigger_events?, expires_in_days?}. No `enabled` or `run`. Validated "
+            "before anything is created. Max 10."
+        )
+    ),
+]
+
+
+@dataclass
+class _Prechecked:
+    client: AgentClient
+    permission: dict | None
+    interrupt_on: dict | None
+    connectors: list[dict]
+
+
+async def _precheck_upload(
+    client_factory: Callable[[], AgentClient | None],
+    *,
+    name: str,
+    model: str,
+    permission: dict | None,
+    interrupt_on: dict | None,
+    review: dict | None,
+    connectors: list[str] | None,
+    triggers: list[dict] | None,
+) -> tuple[_Prechecked | None, str | None]:
+    """Every check upload_agent runs before it creates anything (PRD-22561, PRD-22579).
+
+    Shared with validate_agent so both give the same error text. Read-only: catalog GETs only.
+    Returns (checked inputs, None) or (None, error envelope).
+    """
+    if not name or not name.strip():
+        return None, error_envelope("invalid_argument", "name is required", False)
+    if not model or not model.strip():
+        return None, error_envelope("invalid_argument", "model is required", False)
+
+    client = client_factory()
+    if client is None:
+        return None, NO_TOKEN
+
+    permission = _normalize_legacy_tool_keys(permission)
+    interrupt_on = _normalize_legacy_tool_keys(interrupt_on)
+    bad_ids = _invalid_bare_tool_ids(permission) + _invalid_bare_tool_ids(interrupt_on)
+    if bad_ids:
+        return None, error_envelope(
+            "invalid_argument",
+            f"Not a recognized built-in tool id: {', '.join(sorted(set(bad_ids)))}. "
+            f"Built-ins are: {', '.join(sorted(_KNOWN_BUILTIN_TOOL_IDS))}. A connector "
+            "tool id must be in \"vendor.action\" form (e.g. \"qbo.createInvoice\") — "
+            "call mspbotsagent_get_connectors first to find the real key.",
+            False,
+        )
+    if review is not None:
+        missing = _rules_missing_rubric(review.get("rules") if isinstance(review, dict) else None)
+        if missing:
+            return None, error_envelope(
+                "invalid_argument",
+                f"review.rules[{', '.join(map(str, missing))}] missing a non-empty "
+                "`rubric`. Every rule needs one — the platform discards the whole "
+                "evaluation otherwise.",
+                False,
+            )
+
+    # PRD-22561: validate connectors and triggers against read-only catalog calls before the
+    # agent is created, so a bad entry leaves nothing behind.
+    resolved_connectors: list[dict] = []
+    if connectors:
+        try:
+            catalog = await client.get("/api/capabilities/connectors/catalog")
+        except AgentError as e:
+            return None, e.to_envelope()
+        resolved_connectors, problem = resolve_connectors(
+            [c for c in (catalog or {}).get("data") or [] if isinstance(c, dict)], connectors
+        )
+        if problem:
+            return None, error_envelope("invalid_argument", problem, False)
+    if triggers:
+        trigger_catalog = None
+        if any(isinstance(t, dict) and t.get("type") == "event" for t in triggers):
+            try:
+                trigger_catalog = (
+                    ((await client.get("/api/tasks/trigger-catalog")) or {}).get("data") or {}
+                ).get("list")
+            except AgentError as e:
+                return None, e.to_envelope()
+        problem = validate_triggers(triggers, trigger_catalog)
+        if problem:
+            return None, error_envelope("invalid_argument", problem, False)
+    return _Prechecked(client, permission, interrupt_on, resolved_connectors), None
 
 
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
@@ -700,83 +1006,20 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     @mcp.tool()
     @append_to_doc(UPLOAD_DESCRIPTION_SENTENCE)
     async def mspbotsagent_upload_agent(
-        name: Annotated[str, Field(description="Agent name — required, must be unique in the tenant.")],
-        model: Annotated[str, Field(description='Model id, e.g. "azure/gpt-5.4" — required.')],
-        prompt: Annotated[str | None, Field(description=f"System prompt / instructions. {PROMPT_PARAM_SENTENCE}")] = None,
-        description: Annotated[str | None, Field(description="Short description.")] = None,
-        permission: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    'Map of tool -> "allow" | "ask" | "deny", same keys and rules as '
-                    "mspbotsagent_upsert_agent_permissions' `permission` parameter. Omit to "
-                    "get the platform's restricted default, not full autonomy."
-                )
-            ),
-        ] = None,
-        interrupt_on: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    "Same shape as mspbotsagent_upsert_agent_permissions' `interrupt_on`: "
-                    'map of tool -> true, or {"allowed_decisions": [...], "description": "..."}.'
-                )
-            ),
-        ] = None,
-        review: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    'Self-review config: {"rules": [{"rubric": "...", "name": "...", '
-                    '"description": "...", "triggers": [...]}], "max_iterations": int}. '
-                    "Every rule needs a non-empty `rubric`; omit to leave self-review off."
-                )
-            ),
-        ] = None,
-        approval: Annotated[
-            dict | None,
-            Field(
-                description=(
-                    'Human-approval gates: {"rules": [{"name": "...", "intent": "...", '
-                    '"triggers": [...], "tools": [...], "decisions": ["approve", "reject"]}]}. '
-                    "Omit for no approval gates."
-                )
-            ),
-        ] = None,
-        steps: Annotated[int | None, Field(description="Max reasoning steps per run.")] = None,
-        tool_call_limit: Annotated[int | None, Field(description="Max tool calls per run.")] = None,
-        recursion_limit: Annotated[int | None, Field(description="Max recursion depth per run.")] = None,
-        owners: Annotated[
-            list[str] | None,
-            Field(
-                description=(
-                    "User ids of the tenant who own the agent. Optional when you are "
-                    "signed in as a person (you become the owner and creator); required "
-                    "when connected with the workspace key alone."
-                )
-            ),
-        ] = None,
-        connectors: Annotated[
-            list[str] | None,
-            Field(
-                description=(
-                    "Connectors to select for the agent: the `id` or `integration` key from "
-                    "mspbotsagent_get_connectors. Each must be installed for the tenant, "
-                    "otherwise the whole upload is refused and nothing is created. Max 20."
-                )
-            ),
-        ] = None,
-        triggers: Annotated[
-            list[dict] | None,
-            Field(
-                description=(
-                    "Triggers to create, same field names as mspbotsagent_upsert_trigger: "
-                    "{name, prompt, type, schedule?, timezone?, trigger_integration?, "
-                    "trigger_events?, expires_in_days?}. No `enabled` or `run`. Validated "
-                    "before anything is created. Max 10."
-                )
-            ),
-        ] = None,
+        name: _P_NAME,
+        model: _P_MODEL,
+        prompt: _P_PROMPT = None,
+        description: _P_DESCRIPTION = None,
+        permission: _P_PERMISSION = None,
+        interrupt_on: _P_INTERRUPT_ON = None,
+        review: _P_REVIEW = None,
+        approval: _P_APPROVAL = None,
+        steps: _P_STEPS = None,
+        tool_call_limit: _P_TOOL_CALL_LIMIT = None,
+        recursion_limit: _P_RECURSION_LIMIT = None,
+        owners: _P_OWNERS = None,
+        connectors: _P_CONNECTORS = None,
+        triggers: _P_TRIGGERS = None,
     ) -> str:
         """Upload a locally built agent definition as a new, inactive draft in
         the caller's own tenant — at minimum a name and a model.
@@ -803,63 +1046,20 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         `failed` on that agent id with mspbotsagent_set_connector_tools or
         mspbotsagent_upsert_trigger, and do not upload again.
         """
-        if not name or not name.strip():
-            return error_envelope("invalid_argument", "name is required", False)
-        if not model or not model.strip():
-            return error_envelope("invalid_argument", "model is required", False)
-
-        client = client_factory()
-        if client is None:
-            return NO_TOKEN
-
-        permission = _normalize_legacy_tool_keys(permission)
-        interrupt_on = _normalize_legacy_tool_keys(interrupt_on)
-        bad_ids = _invalid_bare_tool_ids(permission) + _invalid_bare_tool_ids(interrupt_on)
-        if bad_ids:
-            return error_envelope(
-                "invalid_argument",
-                f"Not a recognized built-in tool id: {', '.join(sorted(set(bad_ids)))}. "
-                f"Built-ins are: {', '.join(sorted(_KNOWN_BUILTIN_TOOL_IDS))}. A connector "
-                "tool id must be in \"vendor.action\" form (e.g. \"qbo.createInvoice\") — "
-                "call mspbotsagent_get_connectors first to find the real key.",
-                False,
-            )
-        if review is not None:
-            missing = _rules_missing_rubric(review.get("rules") if isinstance(review, dict) else None)
-            if missing:
-                return error_envelope(
-                    "invalid_argument",
-                    f"review.rules[{', '.join(map(str, missing))}] missing a non-empty "
-                    "`rubric`. Every rule needs one — the platform discards the whole "
-                    "evaluation otherwise.",
-                    False,
-                )
-
-        # PRD-22561: validate connectors and triggers against read-only catalog calls before the
-        # agent is created, so a bad entry leaves nothing behind.
-        resolved_connectors: list[dict] = []
-        if connectors:
-            try:
-                catalog = await client.get("/api/capabilities/connectors/catalog")
-            except AgentError as e:
-                return e.to_envelope()
-            resolved_connectors, problem = resolve_connectors(
-                [c for c in (catalog or {}).get("data") or [] if isinstance(c, dict)], connectors
-            )
-            if problem:
-                return error_envelope("invalid_argument", problem, False)
-        if triggers:
-            trigger_catalog = None
-            if any(isinstance(t, dict) and t.get("type") == "event" for t in triggers):
-                try:
-                    trigger_catalog = (
-                        ((await client.get("/api/tasks/trigger-catalog")) or {}).get("data") or {}
-                    ).get("list")
-                except AgentError as e:
-                    return e.to_envelope()
-            problem = validate_triggers(triggers, trigger_catalog)
-            if problem:
-                return error_envelope("invalid_argument", problem, False)
+        checked, problem = await _precheck_upload(
+            client_factory,
+            name=name,
+            model=model,
+            permission=permission,
+            interrupt_on=interrupt_on,
+            review=review,
+            connectors=connectors,
+            triggers=triggers,
+        )
+        if checked is None:
+            return problem
+        client, permission, interrupt_on = checked.client, checked.permission, checked.interrupt_on
+        resolved_connectors = checked.connectors
 
         body: dict = {"name": name.strip(), "model": model.strip()}
         if prompt is not None:
@@ -940,18 +1140,76 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             out.update(partial=True, applied=applied, failed=failed)
         return dump_json(out)
 
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    async def mspbotsagent_validate_agent(
+        name: _P_NAME,
+        model: _P_MODEL,
+        prompt: _P_PROMPT = None,
+        description: _P_DESCRIPTION = None,
+        permission: _P_PERMISSION = None,
+        interrupt_on: _P_INTERRUPT_ON = None,
+        review: _P_REVIEW = None,
+        approval: _P_APPROVAL = None,
+        steps: _P_STEPS = None,
+        tool_call_limit: _P_TOOL_CALL_LIMIT = None,
+        recursion_limit: _P_RECURSION_LIMIT = None,
+        owners: _P_OWNERS = None,
+        connectors: _P_CONNECTORS = None,
+        triggers: _P_TRIGGERS = None,
+    ) -> str:
+        """Check an agent package BEFORE uploading it. Same parameters as
+        mspbotsagent_upload_agent; nothing is created or changed.
+
+        Runs every check upload_agent runs before creating an agent and returns
+        the same error text it would (a missing connector is named, a taken
+        name too); otherwise `valid: true`. See mspbotsagent_list_connections.
+        """
+        checked, problem = await _precheck_upload(
+            client_factory,
+            name=name,
+            model=model,
+            permission=permission,
+            interrupt_on=interrupt_on,
+            review=review,
+            connectors=connectors,
+            triggers=triggers,
+        )
+        if checked is None:
+            return problem
+        # Best effort: the platform refuses a duplicate name at create time with this same text.
+        wanted = name.strip()
+        try:
+            found = await checked.client.get("/api/agents", params={"search": wanted, "pageSize": 20})
+        except AgentError as e:
+            return e.to_envelope()
+        rows = ((found or {}).get("data") or {}).get("list") or []
+        if any(isinstance(r, dict) and r.get("name") == wanted for r in rows):
+            return error_envelope("invalid_argument", f'Agent "{wanted}" already exists', False)
+        return dump_json(
+            {
+                "valid": True,
+                "checked": ["name", "model", "connectors", "triggers"],
+                "message": (
+                    "The package passed every check upload_agent runs before creating an agent. "
+                    "Nothing was created or changed."
+                ),
+            }
+        )
+
     # PRD-22561 (INT case TC-AGTOFF-004): FastMCP drops undeclared arguments silently, so
     # `active: true` would have created an off agent without a word. Refuse unknown
     # arguments instead -- the error names the key (pydantic "Extra inputs are not permitted").
-    upload_args = mcp._tool_manager.get_tool("mspbotsagent_upload_agent").fn_metadata.arg_model
-    upload_args.model_config["extra"] = "forbid"
-    upload_args.model_rebuild(force=True)
+    for tool_name in ("mspbotsagent_upload_agent", "mspbotsagent_validate_agent"):
+        arg_model = mcp._tool_manager.get_tool(tool_name).fn_metadata.arg_model
+        arg_model.model_config["extra"] = "forbid"
+        arg_model.model_rebuild(force=True)
 
     # ----- update agent --------------------------------------------------
 
     @mcp.tool(
         annotations=ToolAnnotations(
-            readOnlyHint=False, destructiveHint=True, idempotentHint=True
+            # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False
         )
     )
     @append_to_doc(UPDATE_DESCRIPTION_SENTENCE)
@@ -994,14 +1252,35 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             str | None,
             Field(description="Short note shown with the change in the agent's version history."),
         ] = None,
+        dry_run: Annotated[
+            bool,
+            Field(description="True: only return the list of changes, for any agent; nothing is written."),
+        ] = False,
+        confirmation: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "The one-time confirmation value from the first call on a switched-on "
+                    "agent. Send it only after the person has seen the change list and said "
+                    "yes; agent_id and confirmation alone are enough."
+                )
+            ),
+        ] = None,
     ) -> str:
-        """Change an existing agent's instructions, skills or settings. It edits the LIVE agent.
+        """Change an existing agent's instructions, skills or settings. If the agent is
+        switched on, the first call changes nothing: it returns the list of changes and
+        a one-time confirmation value. Show that list to the person and ask whether to
+        apply it; only after they say yes, call again with agent_id and confirmation. A
+        switched-off agent is changed at once. dry_run=true only returns the list of
+        changes, for any agent.
 
-        WRITE TOOL. The change is saved immediately, including for an agent that
-        is switched on, and applies from the agent's next run. There is no draft
-        and no publish step; the platform records the change in the agent's
-        version history as made through the MCP connector, so it can be compared
-        with the previous version.
+        WRITE TOOL. It edits the LIVE agent: a confirmed or switched-off change is
+        saved at once and applies from the agent's next run. There is no draft and no
+        publish step; the platform records the change in the agent's version history
+        as made through the MCP connector (marked confirmed when a confirmation value
+        was used). A confirmation value works once, for this agent and this change
+        only, for 10 minutes; if the agent changed in between it is refused and a new
+        preview is needed.
 
         What can change: instructions (the SOP text, replaced whole), name,
         description, settings (a fixed list, see settings), and skills on/off.
@@ -1009,60 +1288,188 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         possible here; do that in the MSPbots platform. Permissions, evaluation,
         approval, owners and triggers have their own tools.
 
-        Never update one agent from two calls at once. Returns the updated agent
-        and, when skills were sent, one result per skill.
+        Never update one agent from two calls at once. Returns the change list (text),
+        or, once applied, the updated agent and one result per skill sent.
         """
         client = client_factory()
         if client is None:
             return NO_TOKEN
 
-        body: dict = {}
+        change: dict = {}
         if name is not None:
-            body["name"] = name
+            change["name"] = name
         if description is not None:
-            body["description"] = description
+            change["description"] = description
         if instructions is not None:
-            body["prompt"] = instructions
+            change["prompt"] = instructions
         if settings:
-            body.update(settings)
-        if not body and not skills:
+            change.update(settings)
+        value = (confirmation or "").strip()
+        if not change and not skills and not value:
             return error_envelope(
                 "invalid_argument",
-                "Provide at least one of: name, description, instructions, settings, skills.",
+                "Provide at least one of: name, description, instructions, settings, skills "
+                "(or confirmation from an earlier call).",
+                False,
+            )
+        if dry_run and value:
+            return error_envelope(
+                "invalid_argument",
+                "dry_run and confirmation cannot be combined: dry_run only previews.",
                 False,
             )
         problem = _update_agent_problem(settings, skills)
         if problem:
             return error_envelope("invalid_argument", problem, False)
-        if version_note is not None and body:
-            body["versionNote"] = version_note
+        if version_note is not None and change:
+            change["versionNote"] = version_note
 
-        agent = None
-        if body:
-            try:
-                agent = await client.put(f"/api/agents/{agent_id}", body)
-            except AgentError as e:
-                return e.to_envelope()
-
-        results = []
-        for entry in skills or []:
-            skill_body = {
-                "ref": entry["ref"],
-                "enabled": entry["enabled"],
-                "type": entry.get("type", "org"),
-            }
-            try:
-                reply = await client.put(f"/api/agents/{agent_id}/skills", skill_body)
-            except AgentError as e:
-                results.append({"ref": entry["ref"], "ok": False, "error": e.message})
-                continue
-            # A missing agent or an unresolvable ref comes back as HTTP 200 with success=false.
-            if isinstance(reply, dict) and reply.get("success") is False:
-                results.append({"ref": entry["ref"], "ok": False, "error": str(reply.get("error") or "not applied")})
-            else:
-                results.append({"ref": entry["ref"], "ok": True, "result": reply})
-
-        out: dict = {"agent": agent} if agent is not None else {}
+        body: dict = {"mode": "preview" if dry_run else "apply"}
+        if change:
+            body["change"] = change
         if skills:
-            out["skills"] = results
+            body["skills"] = [
+                {"ref": e["ref"], "enabled": e["enabled"], "type": e.get("type", "org")}
+                for e in skills
+            ]
+        if value:
+            body["confirmation"] = value
+        # PRD-22577: one call; the platform decides from the agent's on/off state whether it
+        # writes now or asks first. No fallback to the old PUT: on a platform without this
+        # endpoint that would write a switched-on agent without confirmation.
+        try:
+            reply = await client.post(f"/api/agents/{agent_id}/changes", body)
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = reply.get("data") if isinstance(reply, dict) else None
+        if not isinstance(data, dict):
+            return error_envelope("upstream_error", "unexpected platform answer", True)
+        if not data.get("applied"):
+            return _render_change_list(data, agent_id)
+
+        out: dict = {"confirmed": bool(data.get("confirmed"))}
+        if data.get("agent") is not None:
+            out["agent"] = data["agent"]
+        if skills:
+            out["skills"] = data.get("skills") or []
+        if data.get("version") is not None:
+            out["version"] = data["version"]
         return dump_json(out)
+
+    # ----- version history and rollback (PRD-22580) ------------------------
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    async def mspbotsagent_list_versions(
+        agent_id: Annotated[str, Field(description="Agent whose versions to list.")],
+        limit: Annotated[
+            int, Field(ge=1, le=100, description="Most recent versions to return.")
+        ] = 20,
+    ) -> str:
+        """List an agent's versions, newest first: who, when, through what, what changed.
+
+        The same history as the Versions list in Agent Hub. `version` is the number
+        to give to mspbotsagent_rollback_agent. On/off changes are not versions.
+        Returns versions, total and truncated.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            reply = await client.get(f"/api/agents/{agent_id}/timeline")
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = (reply or {}).get("data") or {}
+        shown, total = _version_entries(data.get("entries") or [], limit)
+        return dump_json({"versions": shown, "total": total, "truncated": total > len(shown)})
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=True
+        )
+    )
+    async def mspbotsagent_rollback_agent(
+        agent_id: Annotated[str, Field(description="Agent to roll back.")],
+        version: Annotated[
+            int,
+            Field(ge=1, description="Version number to restore, from mspbotsagent_list_versions."),
+        ],
+    ) -> str:
+        """Restore an earlier version as the agent's LIVE configuration.
+
+        WRITE TOOL. Replaces the current instructions, settings and skills with that
+        version's, recorded as a new version naming the person. Owners and the dev
+        role only. The agent stays switched on or off, and a run in progress is not
+        stopped. Use mspbotsagent_update_agent for other changes.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            reply = await client.post(f"/api/agents/{agent_id}/versions/{version}/restore", {})
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = (reply or {}).get("data") or {}
+        changed = bool(data.get("changed"))
+        previous = (data.get("previous") or {}).get("version")
+        new_version = data.get("version") if changed else None
+        message = (
+            f"Agent configuration is now equal to version {version}; "
+            f"recorded as version {new_version}."
+            if changed
+            else f"Agent already holds the content of version {version}; nothing was written."
+        )
+        return dump_json(
+            {
+                "changed": changed,
+                "restored_version": version,
+                "previous_version": previous,
+                "new_version": new_version,
+                "message": message,
+            }
+        )
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=True
+        )
+    )
+    async def mspbotsagent_archive_agent(
+        agent_id: Annotated[str, Field(description="Switched-off agent to archive.")],
+    ) -> str:
+        """Archive a switched-off agent: it disappears from the agent lists.
+
+        WRITE TOOL. The agent no longer appears in mspbotsagent_list_agents or the
+        Agent Hub list and runs nothing; versions, runs and cost are kept, and
+        mspbotsagent_get_agent still returns it marked archived. Only a switched-off
+        agent can be archived (switch it off in Agent Hub first; this tool never does).
+        Owner, or a workspace admin if the agent has no owner. No restore.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            reply = await client.post(f"/api/agents/{agent_id}/archive", {})
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = (reply or {}).get("data") or {}
+        changed = bool(data.get("changed"))
+        message = (
+            "Agent archived; it no longer appears in the agent lists. Its history is kept."
+            if changed
+            else "Agent was already archived; nothing was changed."
+        )
+        return dump_json(
+            {"agent_id": agent_id, "archived": True, "changed": changed, "message": message}
+        )

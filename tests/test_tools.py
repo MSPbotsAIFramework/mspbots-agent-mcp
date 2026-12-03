@@ -21,6 +21,10 @@ from mspbots_agent_mcp.tools.agents import (
 EXPECTED_TOOLS = {
     # connectors
     "mspbotsagent_get_connectors": (set(), {"readOnlyHint"}),
+    # PRD-22579
+    "mspbotsagent_list_connections": (set(), {"readOnlyHint"}),
+    "mspbotsagent_list_skills": (set(), {"readOnlyHint"}),
+    "mspbotsagent_validate_agent": ({"name", "model"}, {"readOnlyHint"}),
     "mspbotsagent_list_connector_tools": (
         {"agent_id", "capability_id"},
         {"readOnlyHint"},
@@ -31,6 +35,8 @@ EXPECTED_TOOLS = {
     ),
     # usage (PRD-18216)
     "mspbotsagent_get_usage_overview": (set(), {"readOnlyHint"}),
+    "mspbotsagent_list_runs": (set(), {"readOnlyHint"}),
+    "mspbotsagent_get_run": ({"agent_id", "run_id", "thread_id"}, {"readOnlyHint"}),
     # schedule (PRD-22270) -- exact name, no prefix: interruptOn matches on it
     "schedule_resume": ({"key", "reason"}, {"idempotentHint"}),
     # teams channel gate (PRD-22059)
@@ -55,7 +61,11 @@ EXPECTED_TOOLS = {
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),
     "mspbotsagent_get_agent_evaluation": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_evaluation": ({"agent_id", "rules"}, {"idempotentHint"}),
-    "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
+    # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
+    "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint"}),
+    "mspbotsagent_list_versions": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_rollback_agent": ({"agent_id", "version"}, {"destructiveHint", "idempotentHint"}),
+    "mspbotsagent_archive_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_approval": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_approval": ({"agent_id", "rules"}, {"idempotentHint"}),
     # agent inventory: list / read / upload (PRD-22084)

@@ -1,0 +1,298 @@
+[
+  {
+    "id": "TC-VER-001",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "Given a VM-TEST agent changed twice with update_agent, When list_versions is called, Then both changes are the top two entries with the person's name, a time, through MCP and a summary, matching Agent Hub.",
+    "precond": "INT tenant 2q, Claude connected to the MSPbots Connector as user:tom.lan@2qmxyw.onmicrosoft.com; agent 'VM-TEST MCP rollback 1' created by the case (switch off and remove afterwards).",
+    "steps": [
+      "Create 'VM-TEST MCP rollback 1' and call update_agent twice (change instructions, then a setting such as toolCallLimit).",
+      "Call mspbotsagent_list_versions with the agent id.",
+      "Open the agent's Versions list in Agent Hub."
+    ],
+    "expect": "The top two entries are the two updates, newest first, each with who = the person, a time, through = MCP and a non-empty summary; the same two entries (person, time, note) appear in Agent Hub.",
+    "priority": "P1",
+    "data": "2q tenant; one agent created by the case; person identity through the Connector",
+    "data_ready": false,
+    "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
+  },
+  {
+    "id": "TC-VER-002",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given a timeline with 3 version entries and 2 milestones, When list_versions runs, Then only the 3 versions are returned newest first with who/when/through/summary and total 3.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake GET /timeline returns 5 entries (3 version, 2 milestone).",
+      "Call the tool."
+    ],
+    "expect": "versions has 3 items in the platform order, no milestone, total 3.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_list_versions_keeps_versions_newest_first"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  },
+  {
+    "id": "TC-VER-003",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given where = settings, builder_chat, connector, api and an unknown value, When projected, Then through is Agent Hub, Agent Hub builder chat, MCP, API and unknown.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake timeline with five version entries, one per where value.",
+      "Call the tool."
+    ],
+    "expect": "through values are exactly Agent Hub, Agent Hub builder chat, MCP, API, unknown in order.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_list_versions_through_labels"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  },
+  {
+    "id": "TC-VER-004",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given 5 versions and limit 2, When list_versions runs, Then 2 entries and truncated true; given no versions, Then an empty list and total 0.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake timeline with 5 versions; call with limit 2.",
+      "Fake timeline with none; call with defaults."
+    ],
+    "expect": "First call: 2 entries, total 5, truncated true. Second: empty list, total 0, truncated false.",
+    "priority": "P2",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_list_versions_limit_and_empty"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  },
+  {
+    "id": "TC-VER-005",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "manual",
+    "text": "Given the agent of TC-VER-001, When rollback_agent is called with the version before the two changes, Then the agent equals that version and history gains exactly one entry naming the person.",
+    "precond": "Continue from TC-VER-001 (same agent, same person).",
+    "steps": [
+      "Note the version number before the two changes and the agent's export content hash at that version.",
+      "Call mspbotsagent_rollback_agent with that version.",
+      "Read the agent (get_agent) and its Versions list in Agent Hub; export the agent and compare its content hash."
+    ],
+    "expect": "The exported content hash equals that version's; the history has exactly one new entry, by the person, through MCP, summary 'Restored version N'; the response has changed true.",
+    "priority": "P1",
+    "data": "same agent as TC-VER-001",
+    "data_ready": false,
+    "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
+  },
+  {
+    "id": "TC-VER-006",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given a restore reply changed true, When rollback_agent runs, Then it posts to the restore path with an empty body and returns changed, restored_version, previous_version, new_version.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake POST returns changed true, from.version 4, previous.version 6, version 7.",
+      "Call rollback_agent(agent, 4)."
+    ],
+    "expect": "The recorded request is POST /api/agents/<id>/versions/4/restore with body {}; the result is changed true, restored_version 4, previous_version 6, new_version 7.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_rollback_posts_restore_and_projects"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  },
+  {
+    "id": "TC-VER-007",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given a restore reply changed false, When rollback_agent runs, Then changed is false, new_version is null and the message says nothing was written.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake POST returns changed true=false, version null.",
+      "Call rollback_agent."
+    ],
+    "expect": "changed false, new_version null, message states no new entry.",
+    "priority": "P2",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_rollback_unchanged"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  },
+  {
+    "id": "TC-VER-008",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "Given an agent owned by someone else and a user who is neither owner nor dev, When that user calls rollback_agent, Then 403 and nothing changes.",
+    "precond": "INT tenant 2q; a VM-TEST agent with an owner other than the test user; a second user with no dev role who is not an owner.",
+    "steps": [
+      "Record the agent's content hash and version list.",
+      "As the non-owner non-dev user through the Connector, call rollback_agent on the agent.",
+      "Re-read the hash and the version list."
+    ],
+    "expect": "The call is refused with 403 (text names the missing permission); content hash and version list are identical to before.",
+    "priority": "P1",
+    "data": "a non-owner non-dev user in 2q; an agent with an owner set",
+    "data_ready": false,
+    "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent; a second non-owner, non-dev test user in 2q signed in through the Connector",
+    "data_from": "Whoever manages tenant 2q test users (BA / Tom), plus the releases in TC-VER-001",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
+  },
+  {
+    "id": "TC-VER-009",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "auto",
+    "text": "Given the platform answers 403, When rollback_agent runs, Then the result is an error with code unauthorized carrying the platform text and no second request is made.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake POST raises AgentError(403, \"You don't have permission to edit this agent\").",
+      "Call rollback_agent."
+    ],
+    "expect": "Envelope code unauthorized, message as given, exactly one request.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_rollback_403_is_unauthorized_no_retry"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  },
+  {
+    "id": "TC-VER-010",
+    "ac": "AC4",
+    "dw": "DW4",
+    "type": "manual",
+    "text": "Given a switched-on agent with a run in progress, When rollback_agent runs, Then the agent stays on and the run is not stopped.",
+    "precond": "INT tenant 2q; the VM-TEST agent switched on by a person in Agent Hub, with at least two versions, and a run that takes a few minutes (for example a wait step) started before the rollback.",
+    "steps": [
+      "Start the long run.",
+      "While it runs, call rollback_agent to an earlier version.",
+      "Read the agent's on/off state and watch the run to its end."
+    ],
+    "expect": "The agent is still switched on; the run completes normally (not stopped or failed by the rollback).",
+    "priority": "P1",
+    "data": "a switched-on VM-TEST agent and a slow run",
+    "data_ready": false,
+    "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
+  },
+  {
+    "id": "TC-VER-011",
+    "ac": "AC4",
+    "dw": "DW4",
+    "type": "manual",
+    "text": "Given a switched-off agent, When rollback_agent runs, Then the agent is still off.",
+    "precond": "INT tenant 2q; the VM-TEST agent left switched off with at least two versions.",
+    "steps": [
+      "Confirm the agent is off.",
+      "Call rollback_agent to an earlier version.",
+      "Read the on/off state."
+    ],
+    "expect": "The agent is still switched off.",
+    "priority": "P1",
+    "data": "a switched-off VM-TEST agent",
+    "data_ready": false,
+    "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent",
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
+  },
+  {
+    "id": "TC-VER-012",
+    "ac": "AC5",
+    "dw": "DW5",
+    "type": "manual",
+    "text": "Given ids from another tenant, When list_versions and rollback_agent are called with them in tenant 2q, Then both answer not found and nothing changes.",
+    "precond": "INT; an agent id and a version id belonging to another tenant (Dev01 can switch tenants to read them); a 2q VM-TEST agent.",
+    "steps": [
+      "Call list_versions with the other tenant's agent id.",
+      "Call rollback_agent with the other tenant's agent id and a version.",
+      "Call rollback_agent with the 2q agent id and the other tenant's version id."
+    ],
+    "expect": "All three answer not found (no data from the other tenant); the 2q agent's hash and version list and the other tenant's data are unchanged.",
+    "priority": "P1",
+    "data": "ids from a second tenant",
+    "data_ready": false,
+    "data_needs": "the mspbots-agent connector reachable on INT tenant 2q through Claude (PRD-22559) with update_agent (PRD-22150) and the person identity (PRD-22560) released; a 'VM-TEST MCP rollback' agent; ids of an agent and a version in another tenant",
+    "data_from": "Platform team / whoever releases PRD-22559, PRD-22150 and PRD-22560 on INT",
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT tenant 2q through the Connector (PRD-22559/22150/22560); runs in the INT test leg"
+  },
+  {
+    "id": "TC-VER-013",
+    "ac": "AC5",
+    "dw": "DW5",
+    "type": "auto",
+    "text": "Given the platform answers 404 for the agent and for the version, When either tool runs, Then the result is an error with code not_found and no data.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake GET /timeline raises AgentError(404, 'Agent not found').",
+      "Fake POST restore raises AgentError(404, 'Version not found').",
+      "Call each tool."
+    ],
+    "expect": "Both return error code not_found with the platform text and no other keys.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_not_found_mapping"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  },
+  {
+    "id": "TC-VER-014",
+    "ac": "AC6",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "When the tools are registered, Then list_versions is read only, rollback_agent is not read only and destructive, and version 0 or a non-number is rejected.",
+    "precond": "pytest, FastMCP registry.",
+    "steps": [
+      "Register the agent tools with a fake client factory.",
+      "Read the annotations of both tools.",
+      "Call rollback_agent with version 0 and 'abc'."
+    ],
+    "expect": "list_versions readOnlyHint true; rollback_agent readOnlyHint false, destructiveHint true; the invalid versions are rejected before any request.",
+    "priority": "P2",
+    "data": "pure inputs",
+    "data_ready": true,
+    "tests": [
+      "tests/test_versions.py::test_annotations_and_version_validation"
+    ],
+    "result": "pass",
+    "evidence": "uv run pytest tests/test_versions.py (8 passed) on dev/PRD-22580 @ 601ad45, 2026-12-01, dev02"
+  }
+]
