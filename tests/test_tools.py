@@ -39,6 +39,12 @@ EXPECTED_TOOLS = {
     "mspbotsagent_get_run": ({"agent_id", "run_id", "thread_id"}, {"readOnlyHint"}),
     # schedule (PRD-22270) -- exact name, no prefix: interruptOn matches on it
     "schedule_resume": ({"key", "reason"}, {"idempotentHint"}),
+    # recipient lists (PRD-22632): get is read-only; propose never saves (the owner confirms in the chat)
+    "mspbotsagent_get_notification_recipients": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_propose_notification_recipients": (
+        {"agent_id", "recipient_list", "operation"},
+        set(),
+    ),
     # teams channel gate (PRD-22059)
     "mspbotsagent_teams_channel_preview": (
         {"team_id", "channel_id", "body"},
