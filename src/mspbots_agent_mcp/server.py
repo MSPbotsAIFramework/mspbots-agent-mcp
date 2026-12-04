@@ -220,6 +220,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         agents,
         catalog,
         connectors,
+        notification_recipients,
         # skills,  # temporarily not exposed externally
         sop_author,
         runs,
@@ -238,6 +239,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     sop_author.register(registrar, client_factory)
     sops.register(registrar, client_factory)
     twilio_tenant_config.register(registrar, client_factory)
+    notification_recipients.register(registrar, client_factory)
     # Agent-skill tools (mspbotsagent_list/create/update/delete/set_agent_skill*) are
     # temporarily hidden from external clients. The implementation stays in
     # tools/skills.py; uncomment this line and the `skills` import above to re-expose it.

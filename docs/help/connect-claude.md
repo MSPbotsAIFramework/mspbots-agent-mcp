@@ -54,6 +54,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_get_agent_permissions` | Check what an agent is allowed to do and when it must pause for a person. |
 | `mspbotsagent_get_agent_twilio_tenant_config` | Read the workspace-level part of an agent's Twilio channel settings. |
 | `mspbotsagent_get_connectors` | List the connectors available to the whole workspace. |
+| `mspbotsagent_get_notification_recipients` | See who gets an agent's approval e-mails and failure alerts. |
 | `mspbotsagent_get_run` | Read one run: its steps in order, approvals waiting, cost in credits and any error. |
 | `mspbotsagent_get_sop_data_sources` | Read the systems one agent is declared to use. |
 | `mspbotsagent_get_sop_name` | Read the name of the agent's SOP draft. |
@@ -70,6 +71,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_list_sops` | List the SOPs, the procedures your agents follow. |
 | `mspbotsagent_list_triggers` | List what is set up to run an agent automatically. |
 | `mspbotsagent_list_versions` | List an agent's versions, newest first, with who changed what and when. |
+| `mspbotsagent_propose_notification_recipients` | Propose who gets an agent's approval e-mails or failure alerts; nothing changes until the owner confirms. |
 | `mspbotsagent_rollback_agent` | Restore an earlier version as the agent's live configuration. |
 | `schedule_resume` | Pause a run until a time, then continue it in the same run. |
 | `mspbotsagent_set_agent_twilio_tenant_config` | Set or clear workspace-level Twilio channel settings for an agent. |
