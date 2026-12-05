@@ -122,7 +122,8 @@
     "tests": [
       "live-page check script (one-off, not committed; output in evidence)"
     ],
-    "notes": "r4: reset after PM sign-off sent the card back; re-run on the live page after the daily wiki publish of pipeline-docs 9412350 (comment 1600390000216517)."
+    "notes": "r4: reset after PM sign-off sent the card back; re-run on the live page after the daily wiki publish of pipeline-docs 9412350 (comment 1600390000216517).",
+    "evidence": "Not passed, left untested: read-only GET https://docs.mspbots.ai/connectors/connect-claude/ on dev/PRD-22589 @ ebb3125 (synced with main ff8051e), 2026-12-05T06:27Z, host mspbots-dev-lnx07: HTTP 200, registered=45 on main; live page is still the old text and misses mspbotsagent_get_notification_recipients and mspbotsagent_propose_notification_recipients (daily publish of pipeline-docs 9412350 not live yet). Agent Hub sentence present. Re-run after the daily publish."
   },
   {
     "id": "TC-HELP-010",
@@ -138,7 +139,7 @@
     "expect": "No match.",
     "priority": "P1",
     "result": "pass",
-    "evidence": "scratch/PRD-22589/livecheck.py (read-only GET https://docs.mspbots.ai/connectors/connect-claude/) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01: HTTP 200, registered=45; leaks={} for all test patterns (eyJ..., Bearer, X-API-Key value, 10.x/192.168.x/172.16-31.x, .internal, localhost, 127.0.0.1, mbk_, UUID shape); agentint_on_page=false.",
+    "evidence": "read-only GET https://docs.mspbots.ai/connectors/connect-claude/ on dev/PRD-22589 @ ebb3125 (synced with main ff8051e), 2026-12-05T06:27Z, host mspbots-dev-lnx07: HTTP 200; no private IP, localhost, .internal, token-like string or agentint address on the page (leaks=[]).",
     "tests": [
       "live-page check script (one-off, not committed; output in evidence)"
     ]
@@ -179,6 +180,6 @@
       "live-page check script (one-off, not committed; output in evidence)"
     ],
     "result": "pass",
-    "evidence": "scratch/PRD-22589/livecheck.py (read-only GET https://docs.mspbots.ai/connectors/connect-claude/) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01: HTTP 200, registered=45; new_address=true (agent.mspbots.ai/apps/mb-ontology-app/mcp on the page), connect_mspbots=0 (connect.mspbots.ai absent)."
+    "evidence": "read-only GET https://docs.mspbots.ai/connectors/connect-claude/ on dev/PRD-22589 @ ebb3125 (synced with main ff8051e), 2026-12-05T06:27Z, host mspbots-dev-lnx07: HTTP 200; new address agent.mspbots.ai/apps/mb-ontology-app/mcp present; connect.mspbots.ai count 0."
   }
 ]
