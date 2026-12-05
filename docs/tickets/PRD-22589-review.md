@@ -1,6 +1,6 @@
 # PRD-22589 · Code review
 
-Status: frozen @ 770bdc2 (round 5 appended)
+Status: frozen @ 7bbbfc9 (round 6 appended)
 
 ## Round 1 · 2026-12-01 · reviewed dev/PRD-22589 fa8a4b6 (base 4f013ae)
 
@@ -48,3 +48,12 @@ Verdict: approved
 2. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestion still stands (hand-kept tool table; the guard test catches drift in the repo, but the live page lags until the wiki is republished, as TC-HELP-009 shows this round).
 
 Checked: the diff against main 0b3e431 is docs only: `README.md` (Connector section re-synced; a script compare with `vendor-mcp-development/reference/readme-connector-section.md` gives a word-for-word match), the r3 document (redo note, self-test, handoff) and the case ledger (valid JSON; evidence refreshed; no case definition changed). No server code, tools or tests changed. Full suite re-run on the review worktree: 209 passed, 8 skipped. No Chinese characters in the repo. TC-HELP-009 fails on the live page only: the repo page source lists all 45 registered tools (TC-HELP-001 passes), and the live page predates PRD-22632's two notification-recipient tools. That is not a code defect; the connector wiki step in this release republishes the page. Done when 1 (TC-HELP-004 / 005 / 008) stays a human-only run for Tom Lan on INT and waits on PRD-22559.
+
+## Round 6 · 2026-12-05 · reviewed dev/PRD-22589 7bbbfc9 (base ff8051e)
+
+Verdict: approved
+
+### Findings
+1. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestion still stands (hand-kept tool table; the guard test catches drift in the repo, the live page lags until the wiki step republishes it). No new findings.
+
+Checked: the diff against main ff8051e is documentation and the case ledger only (PRD-22589-r3.md superseded marker, PRD-22589-r4.md, ac.json: valid JSON, same 10 cases, no case definition changed, TC-HELP-009 now recorded as failing on the stale live page with a note). No server code, tools, tests or page source changed. Full suite re-run on the review worktree: 209 passed, 8 skipped. The page source has no connect.mspbots.ai. No Chinese characters in the diff or in this record. TC-HELP-009 is a live-page lag, not a code defect; the wiki step republishes it. Done when 1 stays a human-only run for Tom Lan on INT.
