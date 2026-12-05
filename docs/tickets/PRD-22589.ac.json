@@ -16,7 +16,7 @@
    "tests/test_help_page_tools.py::test_page_lists_every_registered_tool"
   ],
   "result": "pass",
-  "evidence": "uv run pytest (204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+  "evidence": "uv run pytest tests/test_help_page_tools.py::test_page_lists_every_registered_tool PASSED (4/4 in the file; full suite 209 passed, 8 skipped) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01"
  },
  {
   "id": "TC-HELP-002",
@@ -34,7 +34,7 @@
    "tests/test_help_page_tools.py::test_page_has_no_secret_or_internal_address"
   ],
   "result": "pass",
-  "evidence": "uv run pytest (204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+  "evidence": "uv run pytest tests/test_help_page_tools.py::test_page_has_no_secret_or_internal_address PASSED (full suite 209 passed, 8 skipped) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01"
  },
  {
   "id": "TC-HELP-003",
@@ -52,7 +52,7 @@
    "tests/test_help_page_tools.py::test_page_states_agent_hub_limits"
   ],
   "result": "pass",
-  "evidence": "uv run pytest (204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+  "evidence": "uv run pytest tests/test_help_page_tools.py::test_page_states_agent_hub_limits PASSED (full suite 209 passed, 8 skipped) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01"
  },
  {
   "id": "TC-HELP-004",
@@ -70,7 +70,7 @@
   "expect": "Claude shows the workspace's agents; the card has the person's note.",
   "priority": "P1",
   "result": "untested",
-  "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
+  "evidence": "Not run: human-only step for Tom Lan (QA) on INT with Claude Desktop/Code as a first-time user; waits on PRD-22559 reaching INT. Cannot be done from the dev host; no result recorded."
  },
  {
   "id": "TC-HELP-005",
@@ -86,7 +86,7 @@
   "expect": "The agents of the workspace are listed.",
   "priority": "P2",
   "result": "untested",
-  "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
+  "evidence": "Not run: human-only step for Tom Lan (QA) on INT with Claude Desktop/Code as a first-time user; waits on PRD-22559 reaching INT. Cannot be done from the dev host; no result recorded."
  },
  {
   "id": "TC-HELP-008",
@@ -102,7 +102,7 @@
   "expect": "Connection succeeds after the address check.",
   "priority": "P2",
   "result": "untested",
-  "evidence": "Not run in dev: needs the published page and INT (a first-time user, or PRD-22563 / PRD-22559 on INT); runs in the INT test leg"
+  "evidence": "Not run: human-only step for Tom Lan (QA) on INT with Claude Desktop/Code as a first-time user; waits on PRD-22559 reaching INT. Cannot be done from the dev host; no result recorded."
  },
  {
   "id": "TC-HELP-009",
@@ -118,8 +118,8 @@
   ],
   "expect": "HTTP 200; every registered name is on the page; the Agent Hub sentence is present.",
   "priority": "P1",
-  "result": "pass",
-  "evidence": "2026-12-02 dev07: live page HTTP 200 (still the pre-r3 text): all 43 registered tools on the page, none missing; Agent Hub sentence present. Re-run after the wiki republish is the INT test leg's.",
+  "result": "fail",
+  "evidence": "scratch/PRD-22589/livecheck.py (read-only GET https://docs.mspbots.ai/connectors/connect-claude/) on dev/PRD-22589 (synced with main 0b3e431, README Connector section re-synced), 2026-12-05T05:04Z, host mspbots-gcp-dev-ai-agent01: HTTP 200, registered=45; missing=['mspbotsagent_get_notification_recipients','mspbotsagent_propose_notification_recipients']; Agent Hub sentences present ('Switching an agent on is done in Agent Hub, by a person.'; 'A newly uploaded agent starts switched off ...'). Repo source docs/help/connect-claude.md lists both tools (TC-HELP-001 pass); live page not yet republished since PRD-22632; the review leg's wiki step (mcp-track 4.5) republishes it.",
   "tests": [
    "live-page check script (one-off, not committed; output in evidence)"
   ]
@@ -138,7 +138,7 @@
   "expect": "No match.",
   "priority": "P1",
   "result": "pass",
-  "evidence": "2026-12-02 dev07: live page (pre-r3 text) scanned with the test patterns plus UUID shape: no hits. Re-run after the wiki republish is the INT test leg's.",
+  "evidence": "scratch/PRD-22589/livecheck.py (read-only GET https://docs.mspbots.ai/connectors/connect-claude/) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01: HTTP 200, registered=45; leaks={} for all test patterns (eyJ..., Bearer, X-API-Key value, 10.x/192.168.x/172.16-31.x, .internal, localhost, 127.0.0.1, mbk_, UUID shape); agentint_on_page=false.",
   "tests": [
    "live-page check script (one-off, not committed; output in evidence)"
   ]
@@ -160,7 +160,7 @@
    "tests/test_help_page_tools.py::test_page_gives_mb_ontology_address"
   ],
   "result": "pass",
-  "evidence": "uv run pytest tests/test_help_page_tools.py::test_page_gives_mb_ontology_address passed (full suite 204 passed, 8 skipped) on dev/PRD-22589, 2026-12-02, dev07"
+  "evidence": "uv run pytest tests/test_help_page_tools.py::test_page_gives_mb_ontology_address PASSED (full suite 209 passed, 8 skipped) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01"
  },
  {
   "id": "TC-HELP-012",
@@ -178,7 +178,7 @@
   "tests": [
    "live-page check script (one-off, not committed; output in evidence)"
   ],
-  "result": "untested",
-  "evidence": "2026-12-02 dev07: live page still shows the old text (connect.mspbots.ai present, new address absent) because the wiki is republished after merge by the review leg and the daily publish; not a code failure. Re-run by the INT test leg after republish."
+  "result": "pass",
+  "evidence": "scratch/PRD-22589/livecheck.py (read-only GET https://docs.mspbots.ai/connectors/connect-claude/) on dev/PRD-22589 @ e05635e (synced with main 0b3e431), 2026-12-05T05:03Z, host mspbots-gcp-dev-ai-agent01: HTTP 200, registered=45; new_address=true (agent.mspbots.ai/apps/mb-ontology-app/mcp on the page), connect_mspbots=0 (connect.mspbots.ai absent)."
  }
 ]
