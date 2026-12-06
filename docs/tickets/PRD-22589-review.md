@@ -57,3 +57,12 @@ Verdict: approved
 1. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestion still stands (hand-kept tool table; the guard test catches drift in the repo, the live page lags until the wiki step republishes it). No new findings.
 
 Checked: the diff against main ff8051e is documentation and the case ledger only (PRD-22589-r3.md superseded marker, PRD-22589-r4.md, ac.json: valid JSON, same 10 cases, no case definition changed, TC-HELP-009 now recorded as failing on the stale live page with a note). No server code, tools, tests or page source changed. Full suite re-run on the review worktree: 209 passed, 8 skipped. The page source has no connect.mspbots.ai. No Chinese characters in the diff or in this record. TC-HELP-009 is a live-page lag, not a code defect; the wiki step republishes it. Done when 1 stays a human-only run for Tom Lan on INT.
+
+## Round 7 · 2026-12-06 · reviewed dev/PRD-22589 3d8663c (base 607c8ae)
+
+Verdict: approved
+
+### Findings
+1. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestion still stands (hand-kept tool table; the guard test catches drift). No new findings.
+
+Checked: the diff against main 607c8ae is documentation and the case ledger only (PRD-22589-r5.md, a superseded-by line in r3, ac.json: valid JSON, same cases, only TC-HELP-009 / 010 / 012 results and evidence changed). No server code, tools, tests or page source changed. Live page re-read in this review: HTTP 200, connect.mspbots.ai count 0, mb-ontology-app address present, Agent Hub sentence present, the newest notification-recipient tool is listed, which supports the republished-page evidence. No Chinese characters in the diff. Done when 1 (TC-HELP-004 / 005 / 008) stays a human-only run for Tom Lan on INT.

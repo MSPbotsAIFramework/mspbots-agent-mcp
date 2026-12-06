@@ -118,12 +118,11 @@
     ],
     "expect": "HTTP 200; every registered name is on the page; the Agent Hub sentence is present.",
     "priority": "P1",
-    "result": "untested",
+    "result": "pass",
+    "evidence": "2026-12-06 dev08: live page HTTP 200 (republished text): all 45 registered tools on the page, none missing; Agent Hub sentence present ('A newly uploaded agent starts switched off and runs nothing until someone switches it on in Agent Hub'). Script scratch/PRD-22589/live.py, create_mcp_server(Settings()).list_tools() on main 607c8ae.",
     "tests": [
       "live-page check script (one-off, not committed; output in evidence)"
-    ],
-    "notes": "r4: reset after PM sign-off sent the card back; re-run on the live page after the daily wiki publish of pipeline-docs 9412350 (comment 1600390000216517).",
-    "evidence": "Not passed, left untested: read-only GET https://docs.mspbots.ai/connectors/connect-claude/ on dev/PRD-22589 @ ebb3125 (synced with main ff8051e), 2026-12-05T06:27Z, host mspbots-dev-lnx07: HTTP 200, registered=45 on main; live page is still the old text and misses mspbotsagent_get_notification_recipients and mspbotsagent_propose_notification_recipients (daily publish of pipeline-docs 9412350 not live yet). Agent Hub sentence present. Re-run after the daily publish."
+    ]
   },
   {
     "id": "TC-HELP-010",
@@ -139,7 +138,7 @@
     "expect": "No match.",
     "priority": "P1",
     "result": "pass",
-    "evidence": "read-only GET https://docs.mspbots.ai/connectors/connect-claude/ on dev/PRD-22589 @ ebb3125 (synced with main ff8051e), 2026-12-05T06:27Z, host mspbots-dev-lnx07: HTTP 200; no private IP, localhost, .internal, token-like string or agentint address on the page (leaks=[]).",
+    "evidence": "2026-12-06 dev08: live page (republished text) scanned with the test patterns plus UUID shape: no hits. HTTP 200.",
     "tests": [
       "live-page check script (one-off, not committed; output in evidence)"
     ]
@@ -180,6 +179,6 @@
       "live-page check script (one-off, not committed; output in evidence)"
     ],
     "result": "pass",
-    "evidence": "read-only GET https://docs.mspbots.ai/connectors/connect-claude/ on dev/PRD-22589 @ ebb3125 (synced with main ff8051e), 2026-12-05T06:27Z, host mspbots-dev-lnx07: HTTP 200; new address agent.mspbots.ai/apps/mb-ontology-app/mcp present; connect.mspbots.ai count 0."
+    "evidence": "2026-12-06 dev08: live page HTTP 200: https://agent.mspbots.ai/apps/mb-ontology-app/mcp present, connect.mspbots.ai absent (count 0)."
   }
 ]
