@@ -1,6 +1,6 @@
 # PRD-22589 · Code review
 
-Status: frozen @ 7ea2d48 (round 4 appended)
+Status: frozen @ 7bbbfc9 (round 6 appended)
 
 ## Round 1 · 2026-12-01 · reviewed dev/PRD-22589 fa8a4b6 (base 4f013ae)
 
@@ -38,3 +38,22 @@ Verdict: approved
 1. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestions still stand (hand-kept tool table). The INT address is intentionally not on the page; it comes from the card (Done when 1). No new findings.
 
 Checked: scope matches the r3 technical design (page source edit plus `test_page_gives_mb_ontology_address`, no server change); the page gives `https://agent.mspbots.ai/apps/mb-ontology-app/mcp` and `connect.mspbots.ai` appears nowhere (count 0); no token, key or internal host on the page; the "does not connect" checks no longer refer to the dashboard; full suite re-run on the review worktree: 204 passed, 8 skipped; no Chinese characters in the repo; README untouched; the ledger is valid JSON; self-test evidence (tested at 26e4e54) matches HEAD 7ea2d48, which only adds docs. Done when 1 stays a human step (Tom Lan, INT, waits on PRD-22559); the wiki step must republish the page because the text changed.
+
+## Round 5 · 2026-12-05 · reviewed dev/PRD-22589 770bdc2 (base 0b3e431)
+
+Verdict: approved
+
+### Findings
+1. [suggestion] docs/tickets/PRD-22589-r3.md:7 — The frozen r3 document's `Status:` line was edited to point at e05635e when the redo note was appended. The note itself is fine; a separate redo section without touching the frozen header would keep the freeze marker stable.
+2. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestion still stands (hand-kept tool table; the guard test catches drift in the repo, but the live page lags until the wiki is republished, as TC-HELP-009 shows this round).
+
+Checked: the diff against main 0b3e431 is docs only: `README.md` (Connector section re-synced; a script compare with `vendor-mcp-development/reference/readme-connector-section.md` gives a word-for-word match), the r3 document (redo note, self-test, handoff) and the case ledger (valid JSON; evidence refreshed; no case definition changed). No server code, tools or tests changed. Full suite re-run on the review worktree: 209 passed, 8 skipped. No Chinese characters in the repo. TC-HELP-009 fails on the live page only: the repo page source lists all 45 registered tools (TC-HELP-001 passes), and the live page predates PRD-22632's two notification-recipient tools. That is not a code defect; the connector wiki step in this release republishes the page. Done when 1 (TC-HELP-004 / 005 / 008) stays a human-only run for Tom Lan on INT and waits on PRD-22559.
+
+## Round 6 · 2026-12-05 · reviewed dev/PRD-22589 7bbbfc9 (base ff8051e)
+
+Verdict: approved
+
+### Findings
+1. [suggestion] docs/help/connect-claude.md (tool table) — Round 1 suggestion still stands (hand-kept tool table; the guard test catches drift in the repo, the live page lags until the wiki step republishes it). No new findings.
+
+Checked: the diff against main ff8051e is documentation and the case ledger only (PRD-22589-r3.md superseded marker, PRD-22589-r4.md, ac.json: valid JSON, same 10 cases, no case definition changed, TC-HELP-009 now recorded as failing on the stale live page with a note). No server code, tools, tests or page source changed. Full suite re-run on the review worktree: 209 passed, 8 skipped. The page source has no connect.mspbots.ai. No Chinese characters in the diff or in this record. TC-HELP-009 is a live-page lag, not a code defect; the wiki step republishes it. Done when 1 stays a human-only run for Tom Lan on INT.
