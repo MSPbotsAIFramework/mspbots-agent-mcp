@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .api_client import AgentClient
 from .config import Settings
+from .approver_guidance import APPROVER_PARAGRAPH
 from .final_reply_rule import BUILDER_PARAGRAPH
 
 # Per-request credential isolation via contextvars.
@@ -182,6 +183,10 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "mspbotsagent_list_sops browses the tenant's SOP library; "
             "mspbotsagent_list_agents/get_agent/upload_agent list/read/upload agents — upload "
             "creates an off draft only; "
+            # PRD-22577 (AC7): the confirmation step of update_agent, said where every client reads it.
+            "mspbotsagent_update_agent never changes a switched-on agent on the first call: it "
+            "returns the change list and a confirmation value; show the list to the person, ask "
+            "them, and call again with the value only after they confirm; "
             "mspbotsagent_list_connections/list_skills show what the tenant has connected and "
             "which skills exist, and mspbotsagent_validate_agent checks a package before upload "
             "without creating anything; "
@@ -189,6 +194,8 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "agent's Twilio phone channel, not system settings. Typical flow: check connectors, then policy or SOP, "
             "then triggers. schedule_resume pauses the current run until a time. "
             "Credentials come only from request headers, never tool arguments.\n\n"
+            + APPROVER_PARAGRAPH
+            + "\n\n"
             + BUILDER_PARAGRAPH
             # NOTE: the agent-skill tool group (mspbotsagent_*_agent_skill) is temporarily
             # disabled — see the commented-out skills.register() call below. Restore the
@@ -216,8 +223,10 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         agents,
         catalog,
         connectors,
+        notification_recipients,
         # skills,  # temporarily not exposed externally
         sop_author,
+        runs,
         schedule,
         sops,
         teams_channel,
@@ -233,11 +242,13 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     sop_author.register(registrar, client_factory)
     sops.register(registrar, client_factory)
     twilio_tenant_config.register(registrar, client_factory)
+    notification_recipients.register(registrar, client_factory)
     # Agent-skill tools (mspbotsagent_list/create/update/delete/set_agent_skill*) are
     # temporarily hidden from external clients. The implementation stays in
     # tools/skills.py; uncomment this line and the `skills` import above to re-expose it.
     # skills.register(registrar, client_factory)
     usage.register(registrar, client_factory)
+    runs.register(registrar, client_factory)
     schedule.register(registrar, client_factory, get_caller_from_context)
     teams_channel.register(registrar, client_factory, get_caller_from_context)
 

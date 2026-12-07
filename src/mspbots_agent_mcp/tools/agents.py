@@ -1,3 +1,5 @@
+import difflib
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Any
@@ -8,6 +10,7 @@ from pydantic import Field
 
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
+from ..approver_guidance import APPROVER_DESCRIPTION_SENTENCE
 from ..final_reply_rule import (
     INSTRUCTIONS_PARAM_SENTENCE,
     PROMPT_PARAM_SENTENCE,
@@ -182,6 +185,118 @@ async def _guard_policy(client: AgentClient, agent_id: str) -> str | None:
     return None
 
 
+
+_APPROVER_MODES = {"owner", "user", "agent"}
+_APPROVER_UNAVAILABLE = "Approver settings are not available on this platform yet."
+
+
+def _asks_first(tool: str, permission: Any, interrupt_on: Any) -> bool:
+    """A tool asks first when its permission is "ask" or it is in interrupt_on."""
+    return (isinstance(permission, dict) and permission.get(tool) == "ask") or (
+        isinstance(interrupt_on, dict) and bool(interrupt_on.get(tool))
+    )
+
+
+def _needs_directory(approver: Any) -> bool:
+    """True when some "A specific user" choice is an email (needs the tenant directory)."""
+    return isinstance(approver, dict) and any(
+        isinstance(c, dict)
+        and c.get("mode") == "user"
+        and isinstance(c.get("user"), str)
+        and "@" in c["user"]
+        for c in approver.values()
+    )
+
+
+def _approver_problem(
+    approver: Any, permission: Any, interrupt_on: Any, directory: Any
+) -> tuple[str | None, dict]:
+    """PRD-22474: why `approver` cannot be written, or None, plus the per-tool PUT bodies.
+
+    The platform does not check that a tool asks first, so it is checked here,
+    before anything is written. `permission` / `interrupt_on` are the effective
+    values after this call. An email for "A specific user" is replaced by that
+    tenant user's id through `directory` (the tenant's `/api/agents/directory`
+    rows, or None when it could not be read); the platform's route takes ids only.
+    """
+    if not isinstance(approver, dict) or not approver:
+        return "Error: approver must be a map of tool -> {\"mode\": ..., \"user\": ...}", {}
+    approver = _normalize_legacy_tool_keys(approver)
+    bad = _invalid_bare_tool_ids(approver)
+    if bad or any("." in str(k) for k in approver):
+        return (
+            "Error: approver keys must be built-in tool ids ("
+            f"{', '.join(sorted(_KNOWN_BUILTIN_TOOL_IDS))}); connector tools have no Approver here.",
+            {},
+        )
+    no_ask = sorted(t for t in approver if not _asks_first(t, permission, interrupt_on))
+    if no_ask:
+        return (
+            f"Error: approver can only be set on tools that ask first: {', '.join(no_ask)}. "
+            "Nothing was changed.",
+            {},
+        )
+    by_email = {
+        str(o.get("email")).lower(): o.get("userId")
+        for o in directory or []
+        if isinstance(o, dict) and o.get("email") and o.get("userId")
+    }
+    bodies: dict = {}
+    for tool, choice in approver.items():
+        mode = choice.get("mode") if isinstance(choice, dict) else None
+        if mode not in _APPROVER_MODES:
+            return (
+                f'Error: approver for {tool} needs "mode": "owner" (Owner), "user" '
+                '(A specific user) or "agent" (Set by the agent at run time). Nothing was changed.',
+                {},
+            )
+        if mode != "user":
+            bodies[tool] = {"mode": mode}
+            continue
+        user = choice.get("user")
+        if not isinstance(user, str) or not user.strip():
+            return (
+                f'Error: approver for {tool} with mode "user" needs "user" (the MSPbots user id or email). '
+                "Nothing was changed.",
+                {},
+            )
+        user = user.strip()
+        if "@" in user:
+            if directory is None:
+                return (
+                    f"Error: could not load the tenant's users to look up {user}; send the "
+                    "MSPbots user id or try again. Nothing was changed.",
+                    {},
+                )
+            user_id = by_email.get(user.lower())
+            if not user_id:
+                return (
+                    f"Error: approver for {tool}: {user} is not a user of this tenant. "
+                    "Nothing was changed.",
+                    {},
+                )
+            user = user_id
+        bodies[tool] = {"mode": "user", "userId": user}
+    return None, bodies
+
+
+def _approver_view(rows: Any, permission: Any, interrupt_on: Any) -> dict:
+    """get_agent's `approver`: a tool -> choice map for every tool that asks first
+    (Owner when the platform stores nothing) plus any stored non-owner choice."""
+    stored = {r["tool"]: r for r in rows or [] if isinstance(r, dict) and r.get("tool")}
+    tools = {t for t in _KNOWN_BUILTIN_TOOL_IDS if _asks_first(t, permission, interrupt_on)}
+    tools |= {t for t, r in stored.items() if r.get("mode") in ("user", "agent")}
+    view = {}
+    for tool in sorted(tools):
+        row = stored.get(tool) or {}
+        entry = {"mode": row.get("mode") or "owner"}
+        for key in ("userId", "name"):
+            if row.get(key):
+                entry[key] = row[key]
+        view[tool] = entry
+    return view
+
+
 def _save_ack(result: Any, agent_id: str) -> Any:
     """PRD-22238: shrink a successful PUT answer to {success, id, updatedAt}.
 
@@ -283,6 +398,8 @@ def _version_entries(entries: list, limit: int) -> tuple[list[dict], int]:
             "through": _THROUGH.get(e.get("where"), "unknown"),
             "summary": e.get("note"),
             "category": e.get("category"),
+            # PRD-22577: applied with an update_agent confirmation value.
+            "confirmed": bool(e.get("confirmedVia")),
         }
         for e in versions[:limit]
     ]
@@ -296,6 +413,88 @@ def _platform_failure(reply: Any) -> str | None:
     text = str(reply.get("error") or "request refused")
     code = "not_found" if "not found" in text.lower() else "invalid_argument"
     return error_envelope(code, text, False)
+
+
+# ----- update_agent change list (PRD-22577) ------------------------------------
+# The platform (POST /api/agents/{id}/changes) works out what would change and, on a
+# switched-on agent, keeps the change under a one-time confirmation value. This server
+# stays stateless: it only renders the platform's answer as text for the person.
+
+_INSTRUCTION_DIFF_LINES = 200
+
+
+def _shown(value: Any) -> str:
+    if value is None:
+        return "none"
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, (int, float)):
+        return str(value)
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _instruction_lines(before: Any, after: Any) -> list[str]:
+    """Removed / added lines with 2 lines of context, at most 200 lines."""
+    diff = [
+        line
+        for line in difflib.unified_diff(
+            str(before or "").splitlines(), str(after or "").splitlines(), n=2, lineterm=""
+        )
+        if not line.startswith(("---", "+++"))
+    ]
+    lines = ["   ..." if d.startswith("@@") else f"   {d[:1] or ' '} {d[1:]}" for d in diff]
+    if len(lines) > _INSTRUCTION_DIFF_LINES:
+        rest = sum(1 for d in diff[_INSTRUCTION_DIFF_LINES:] if d[:1] in "+-")
+        lines = lines[:_INSTRUCTION_DIFF_LINES] + [f"   ... {rest} more changed lines"]
+    return lines
+
+
+def _part_lines(n: int, part: dict) -> list[str]:
+    kind = part.get("part")
+    if kind == "instructions":
+        return [f"{n}. Instructions"] + _instruction_lines(part.get("before"), part.get("after"))
+    if kind == "setting":
+        return [f"{n}. Setting {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    if kind == "skill":
+        return [f"{n}. Skill {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    label = str(kind or "change").capitalize()
+    return [f"{n}. {label}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+
+
+def _render_change_list(data: dict, agent_id: str) -> str:
+    """The platform's preview answer as plain text: what would change and, for a
+    switched-on agent, the confirmation value and what Claude must do next."""
+    name = data.get("name") or agent_id
+    state = "switched on" if data.get("active") else "switched off"
+    parts = [p for p in data.get("parts") or [] if isinstance(p, dict)]
+    confirmation = data.get("confirmation") if isinstance(data.get("confirmation"), dict) else None
+    if data.get("dryRun"):
+        head = ["DRY RUN: nothing was changed.", f'Agent: "{name}" ({state}).']
+    elif confirmation:
+        head = [
+            f'NOT CHANGED YET: "{name}" is switched on.',
+            "This change waits for the person's confirmation.",
+        ]
+    else:
+        head = [f'Agent: "{name}" ({state}).']
+    if not parts:
+        return "\n".join(head + ["Nothing would change: the agent already has these values."])
+    lines = head + ["", f"Changes ({len(parts)}):"]
+    for n, part in enumerate(parts, 1):
+        lines += _part_lines(n, part)
+    if confirmation:
+        value = confirmation.get("value")
+        until = str(confirmation.get("expiresAt") or "")[11:16]
+        lines += [
+            "",
+            f"Confirmation value: {value} (one use, this agent and this change only, valid until {until} UTC)",
+            "",
+            "Show this change list to the person and ask whether to apply it. Only if they say yes,",
+            f'call mspbotsagent_update_agent again with agent_id and confirmation="{value}".',
+        ]
+    return "\n".join(lines)
 
 
 # PRD-22579: upload_agent and validate_agent take exactly the same parameters (one definition).
@@ -535,6 +734,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         return dump_json(projected)
 
     @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @append_to_doc(APPROVER_DESCRIPTION_SENTENCE)
     async def mspbotsagent_upsert_agent_permissions(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         permission: Annotated[
@@ -565,6 +765,18 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             Field(
                 description=(
                     'List of {"userId", "name", "email"} objects who own the agent.'
+                )
+            ),
+        ] = None,
+        approver: Annotated[
+            dict | None,
+            Field(
+                description=(
+                    "Per-tool Approver, only for tools that ask first. Map of tool -> "
+                    '{"mode": "owner" | "user" | "agent", "user": "<MSPbots user id or email>"}: '
+                    'owner = Owner, user = A specific user (needs "user"), agent = Set by '
+                    "the agent at run time. Applies only to the tools listed; others keep "
+                    'theirs. Example: {"write_file": {"mode": "agent"}}'
                 )
             ),
         ] = None,
@@ -638,8 +850,11 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         client = client_factory()
         if client is None:
             return NO_TOKEN
-        if permission is None and interrupt_on is None and owners is None:
-            return "Error: provide at least one of 'permission', 'interrupt_on', or 'owners'"
+        if permission is None and interrupt_on is None and owners is None and approver is None:
+            return (
+                "Error: provide at least one of 'permission', 'interrupt_on', 'owners', "
+                "or 'approver'"
+            )
 
         # PRD-21381: normalize legacy bare tool ids (download / upload_artifact,
         # carried over from a prior get or an old cached instruction) to the
@@ -667,18 +882,62 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         if owners is not None:
             body["owners"] = owners
 
+        # PRD-22474: validate the Approver part against the settings this call leaves
+        # in place, before anything is written (the platform does not check it).
+        approver_bodies: dict = {}
+        if approver is not None:
+            try:
+                stored = await _fetch_agent_data(client, agent_id)
+            except AgentError as e:
+                return e.to_envelope()
+            if stored.get("policyError") is True:
+                # the stored permission cannot be trusted to say who asks first
+                return await _guard_policy(client, agent_id)
+            directory = None
+            if _needs_directory(approver):
+                try:
+                    directory = ((await client.get("/api/agents/directory")) or {}).get("data")
+                except AgentError:
+                    directory = None
+            problem, approver_bodies = _approver_problem(
+                approver,
+                permission if permission is not None else stored.get("permission"),
+                interrupt_on if interrupt_on is not None else stored.get("interruptOn"),
+                directory,
+            )
+            if problem:
+                return problem
+
         # policyError only makes permission/interruptOn unreliable — guard those,
         # but let an owners-only update through.
-        if "permission" in body or "interruptOn" in body:
+        elif "permission" in body or "interruptOn" in body:
             blocked = await _guard_policy(client, agent_id)
             if blocked:
                 return blocked
 
+        result = None
         try:
-            result = await client.put(f"/api/agents/{agent_id}", body)
-            return dump_json(_save_ack(result, agent_id))
+            if body:
+                result = await client.put(f"/api/agents/{agent_id}", body)
         except AgentError as e:
             return e.to_envelope()
+        saved: list[str] = []
+        for tool, choice in approver_bodies.items():
+            try:
+                await client.put(f"/api/agents/{agent_id}/tool-approvers/{tool}", choice)
+            except AgentError as e:
+                if not saved and not body and e.status_code == 404:
+                    return f"Error: {_APPROVER_UNAVAILABLE}"
+                left = [t for t in approver_bodies if t not in saved]
+                return (
+                    f"Error: the agent record was {'saved' if body else 'not changed'}; Approver "
+                    f"saved for: {', '.join(saved) or 'none'}; not saved: {', '.join(left)} "
+                    f"({e}). Repeat the same call; every write is safe to repeat."
+                )
+            saved.append(tool)
+        if result is None:
+            return dump_json({"success": True, "id": agent_id, "updatedAt": None})
+        return dump_json(_save_ack(result, agent_id))
 
     # ----- evaluation --------------------------------------------------
 
@@ -913,6 +1172,17 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             detail.update(
                 connectors=None, system_connectors=None, triggers=None, config_unavailable=True
             )
+        # PRD-22474: the per-tool Approver (PRD-22467's route); a failing read, or a platform
+        # without the route, degrades to null like the config read above.
+        try:
+            # INT answers {"success", "data": {"approvers": [...]}}; accept a bare "approvers" too.
+            got = (await client.get(f"/api/agents/{agent_id}/tool-approvers")) or {}
+            rows = (got.get("data") or got).get("approvers")
+            detail["approver"] = _approver_view(
+                rows, detail.get("permission"), detail.get("interruptOn")
+            )
+        except AgentError:
+            detail.update(approver=None, approver_unavailable=True)
         return dump_json(detail)
 
     # upload_agent is neither read-only, nor idempotent (see docstring), nor destructive — no
@@ -1122,7 +1392,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
     @mcp.tool(
         annotations=ToolAnnotations(
-            readOnlyHint=False, destructiveHint=True, idempotentHint=True
+            # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False
         )
     )
     @append_to_doc(UPDATE_DESCRIPTION_SENTENCE)
@@ -1165,14 +1436,35 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             str | None,
             Field(description="Short note shown with the change in the agent's version history."),
         ] = None,
+        dry_run: Annotated[
+            bool,
+            Field(description="True: only return the list of changes, for any agent; nothing is written."),
+        ] = False,
+        confirmation: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "The one-time confirmation value from the first call on a switched-on "
+                    "agent. Send it only after the person has seen the change list and said "
+                    "yes; agent_id and confirmation alone are enough."
+                )
+            ),
+        ] = None,
     ) -> str:
-        """Change an existing agent's instructions, skills or settings. It edits the LIVE agent.
+        """Change an existing agent's instructions, skills or settings. If the agent is
+        switched on, the first call changes nothing: it returns the list of changes and
+        a one-time confirmation value. Show that list to the person and ask whether to
+        apply it; only after they say yes, call again with agent_id and confirmation. A
+        switched-off agent is changed at once. dry_run=true only returns the list of
+        changes, for any agent.
 
-        WRITE TOOL. The change is saved immediately, including for an agent that
-        is switched on, and applies from the agent's next run. There is no draft
-        and no publish step; the platform records the change in the agent's
-        version history as made through the MCP connector, so it can be compared
-        with the previous version.
+        WRITE TOOL. It edits the LIVE agent: a confirmed or switched-off change is
+        saved at once and applies from the agent's next run. There is no draft and no
+        publish step; the platform records the change in the agent's version history
+        as made through the MCP connector (marked confirmed when a confirmation value
+        was used). A confirmation value works once, for this agent and this change
+        only, for 10 minutes; if the agent changed in between it is refused and a new
+        preview is needed.
 
         What can change: instructions (the SOP text, replaced whole), name,
         description, settings (a fixed list, see settings), and skills on/off.
@@ -1180,62 +1472,75 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         possible here; do that in the MSPbots platform. Permissions, evaluation,
         approval, owners and triggers have their own tools.
 
-        Never update one agent from two calls at once. Returns the updated agent
-        and, when skills were sent, one result per skill.
+        Never update one agent from two calls at once. Returns the change list (text),
+        or, once applied, the updated agent and one result per skill sent.
         """
         client = client_factory()
         if client is None:
             return NO_TOKEN
 
-        body: dict = {}
+        change: dict = {}
         if name is not None:
-            body["name"] = name
+            change["name"] = name
         if description is not None:
-            body["description"] = description
+            change["description"] = description
         if instructions is not None:
-            body["prompt"] = instructions
+            change["prompt"] = instructions
         if settings:
-            body.update(settings)
-        if not body and not skills:
+            change.update(settings)
+        value = (confirmation or "").strip()
+        if not change and not skills and not value:
             return error_envelope(
                 "invalid_argument",
-                "Provide at least one of: name, description, instructions, settings, skills.",
+                "Provide at least one of: name, description, instructions, settings, skills "
+                "(or confirmation from an earlier call).",
+                False,
+            )
+        if dry_run and value:
+            return error_envelope(
+                "invalid_argument",
+                "dry_run and confirmation cannot be combined: dry_run only previews.",
                 False,
             )
         problem = _update_agent_problem(settings, skills)
         if problem:
             return error_envelope("invalid_argument", problem, False)
-        if version_note is not None and body:
-            body["versionNote"] = version_note
+        if version_note is not None and change:
+            change["versionNote"] = version_note
 
-        agent = None
-        if body:
-            try:
-                agent = await client.put(f"/api/agents/{agent_id}", body)
-            except AgentError as e:
-                return e.to_envelope()
-
-        results = []
-        for entry in skills or []:
-            skill_body = {
-                "ref": entry["ref"],
-                "enabled": entry["enabled"],
-                "type": entry.get("type", "org"),
-            }
-            try:
-                reply = await client.put(f"/api/agents/{agent_id}/skills", skill_body)
-            except AgentError as e:
-                results.append({"ref": entry["ref"], "ok": False, "error": e.message})
-                continue
-            # A missing agent or an unresolvable ref comes back as HTTP 200 with success=false.
-            if isinstance(reply, dict) and reply.get("success") is False:
-                results.append({"ref": entry["ref"], "ok": False, "error": str(reply.get("error") or "not applied")})
-            else:
-                results.append({"ref": entry["ref"], "ok": True, "result": reply})
-
-        out: dict = {"agent": agent} if agent is not None else {}
+        body: dict = {"mode": "preview" if dry_run else "apply"}
+        if change:
+            body["change"] = change
         if skills:
-            out["skills"] = results
+            body["skills"] = [
+                {"ref": e["ref"], "enabled": e["enabled"], "type": e.get("type", "org")}
+                for e in skills
+            ]
+        if value:
+            body["confirmation"] = value
+        # PRD-22577: one call; the platform decides from the agent's on/off state whether it
+        # writes now or asks first. No fallback to the old PUT: on a platform without this
+        # endpoint that would write a switched-on agent without confirmation.
+        try:
+            reply = await client.post(f"/api/agents/{agent_id}/changes", body)
+        except AgentError as e:
+            return e.to_envelope()
+        failure = _platform_failure(reply)
+        if failure:
+            return failure
+        data = reply.get("data") if isinstance(reply, dict) else None
+        if not isinstance(data, dict):
+            return error_envelope("upstream_error", "unexpected platform answer", True)
+        if not data.get("applied"):
+            return _render_change_list(data, agent_id)
+
+        out: dict = {"confirmed": bool(data.get("confirmed"))}
+        if data.get("agent") is not None:
+            out["agent"] = data["agent"]
+        if skills:
+            out["skills"] = data.get("skills") or []
+        if data.get("version") is not None:
+            out["version"] = data["version"]
         return dump_json(out)
 
     # ----- version history and rollback (PRD-22580) ------------------------

@@ -35,8 +35,16 @@ EXPECTED_TOOLS = {
     ),
     # usage (PRD-18216)
     "mspbotsagent_get_usage_overview": (set(), {"readOnlyHint"}),
+    "mspbotsagent_list_runs": (set(), {"readOnlyHint"}),
+    "mspbotsagent_get_run": ({"agent_id", "run_id", "thread_id"}, {"readOnlyHint"}),
     # schedule (PRD-22270) -- exact name, no prefix: interruptOn matches on it
     "schedule_resume": ({"key", "reason"}, {"idempotentHint"}),
+    # recipient lists (PRD-22632): get is read-only; propose never saves (the owner confirms in the chat)
+    "mspbotsagent_get_notification_recipients": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_propose_notification_recipients": (
+        {"agent_id", "recipient_list", "operation"},
+        set(),
+    ),
     # teams channel gate (PRD-22059)
     "mspbotsagent_teams_channel_preview": (
         {"team_id", "channel_id", "body"},
@@ -59,7 +67,8 @@ EXPECTED_TOOLS = {
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),
     "mspbotsagent_get_agent_evaluation": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_evaluation": ({"agent_id", "rules"}, {"idempotentHint"}),
-    "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
+    # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
+    "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint"}),
     "mspbotsagent_list_versions": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_rollback_agent": ({"agent_id", "version"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_archive_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
@@ -237,8 +246,8 @@ async def test_tool_descriptions_are_dedented():
 async def test_service_instructions_present_and_bounded():
     mcp = create_mcp_server(Settings())
     assert mcp.instructions
-    # PRD-22469: raised from 1500 to fit the "output for people" rule (about 1.4k chars).
-    assert len(mcp.instructions) <= 3200
+    # PRD-22469: raised from 1500 to fit the "output for people" rule; PRD-22474: to 4200 for the approver paragraph (about 0.8k).
+    assert len(mcp.instructions) <= 4200
 
 
 @pytest.mark.parametrize(

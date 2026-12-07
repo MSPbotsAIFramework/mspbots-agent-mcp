@@ -23,7 +23,7 @@ transport).
 
 MSPbots Connector gives your AI clients one MCP URL to reach your entire MSP stack (RMM, PSA, documentation, security, finance), and gives you control over who can call which tool and a record of everything that was called.
 
-**Hosted service: [connect.mspbots.ai](https://connect.mspbots.ai)**
+**Hosted service: [connect.mspbots.ai](https://connect.mspbots.ai)** · Free to use.
 
 ### Why Connector
 
@@ -49,7 +49,7 @@ MSPbots Connector gives your AI clients one MCP URL to reach your entire MSP sta
 **Unified gateway**
 - One MCP URL for all your AI clients
 - 150+ connectors across the MSP stack
-- Custom MCP servers supported
+- Custom MCP servers supported, free
 - Authorization happens on each vendor's own page; the AI never sees passwords or tokens
 - Bring your own credentials: use the vendor API keys you already have
 - Multiple accounts per app; connect once, reuse across AI clients
@@ -72,6 +72,10 @@ MSPbots Connector gives your AI clients one MCP URL to reach your entire MSP sta
 - AI clients authenticate with OAuth 2.1 + PKCE
 - Vendor responses are scanned for prompt-injection patterns and returned as structured data. This is one layer of defense, not a guarantee against every attack.
 - Static egress IP for customer firewall and API allowlisting
+
+### Pricing
+
+**Free.**
 
 Links: [connect.mspbots.ai](https://connect.mspbots.ai) · [mspbots.ai](https://mspbots.ai)
 
@@ -169,6 +173,8 @@ belongs to one `agentId`.
 | `mspbotsagent_list_triggers` | List all of an agent's triggers (paginated) | `agent_id` (required), `page` (default 1), `page_size` (default 50) |
 | `mspbotsagent_upsert_trigger` | Create or modify a trigger (with `task_id` = modify, without = create) | `agent_id`, `task_id`, `name`, `prompt`, `type` (`recurring`/`event`), `enabled`, `expires_in_days`; recurring: `schedule` (cron, 1h minimum), `timezone`, `run`; event: `trigger_integration`, `trigger_events` |
 | `schedule_resume` | Pause the current run until a time, then resume it in the same run (same `key` again moves the wait) | `resume_at` or `resume_in` (exactly one), `key`, `reason`, `timezone`, `wake_on`, `cancel_on`, `ticket` |
+| `mspbotsagent_get_notification_recipients` | Read who gets an agent's approval e-mails and failure alerts (names only; `isDefault` true = the owners) | `agent_id` |
+| `mspbotsagent_propose_notification_recipients` | Propose a change to one of the two lists. Never saves: the owner must confirm on the card in the chat; only users of the agent's own tenant can be listed; an unknown or ambiguous name is not proposed and the answer lists the candidates | `agent_id`, `recipient_list` (`approval`/`failure`), `operation` (`set`/`add`/`remove`/`clear`), `people`, `include_owners` |
 | `mspbotsagent_teams_channel_preview` | Check a Teams channel post through the platform's safety gate without posting (allowed / denied + reason + the rendered message; nothing is posted, logged or counted) | `team_id`, `channel_id`, `body`, `body_content_type`, `subject`, `importance`, `mention_user_ids` |
 | `mspbotsagent_teams_channel_send` | Post to a Teams channel through the safety gate: needs the agent's channel-send switch on, the channel on its list, the channel in the client's Microsoft 365 tenant, and under 20 posts/hour/channel; every attempt is logged | same as preview |
 | `mspbotsagent_delete_trigger` | Delete a trigger (cannot be undone) | `task_id` (required) |
@@ -203,14 +209,16 @@ key is `agentId` throughout.
 | Tool | What it does | Parameters |
 |---|---|---|
 | `mspbotsagent_get_agent_permissions` | Read the permission config: `permission` / `interruptOn` / `owners` / `tools` (read-only) / `policyError` | `agent_id` (required) |
-| `mspbotsagent_upsert_agent_permissions` | Update tool permissions, interrupt settings and ownership (partial; the three keys are independent, so sending owners alone is valid); returns `{success, id, updatedAt}` | `agent_id` (required), `permission` (tool→`allow`/`ask`/`deny`), `interrupt_on` (tool→`true` or `{allowed_decisions, description}`), `owners` (`[{userId, name, email}]`) — at least one of the three |
+| `mspbotsagent_upsert_agent_permissions` | Update tool permissions, interrupt settings and ownership (partial; the three keys are independent, so sending owners alone is valid); returns `{success, id, updatedAt}` | `agent_id` (required), `permission` (tool→`allow`/`ask`/`deny`), `interrupt_on` (tool→`true` or `{allowed_decisions, description}`), `owners` (`[{userId, name, email}]`), `approver` (tool→`{mode: owner\|user\|agent, user (id or email)}`; per-tool Approver, only for tools that ask first, written one tool at a time through the platform's tool-approvers route; refused with a plain-text error otherwise) — at least one of the four |
 | `mspbotsagent_get_agent_evaluation` | Read the self-evaluation config `review = {rules, max_iterations}` | `agent_id` (required) |
 | `mspbotsagent_upsert_agent_evaluation` | Set/update the self-evaluation rules (an empty `rules` array turns self-evaluation off); returns `{success, id, updatedAt}` | `agent_id` (required), `rules` (rule array), `max_iterations` |
 | `mspbotsagent_get_agent_approval` | Read the human approval rules `approval` (array) | `agent_id` (required) |
 | `mspbotsagent_upsert_agent_approval` | Set/update the human approval rules (an empty array removes every approval gate); returns `{success, id, updatedAt}` | `agent_id` (required), `rules` (approval rule array) |
-| `mspbotsagent_update_agent` | **Write tool; edits the live agent immediately** (no draft/publish; effective from the agent's next run, recorded in its version history as made through the MCP connector). Changes instructions, name, description, a fixed list of settings and skills on/off; cannot switch the agent on/off. Instructions must end with the "How to write your final reply" section from the server instructions | `agent_id` (required), `name`, `description`, `instructions`, `settings` (`model`, `toolCallLimit`, `recursionLimit`, `maxRunTimeSeconds`, `creditBudgetPerRun`, `circuitBreakerMaxRuns`, `circuitBreakerWindowMinutes`, `allowReply`, `askMemory`), `skills` (`[{ref, enabled, type}]`), `version_note` — at least one change |
-| `mspbotsagent_list_versions` | Read only. An agent's versions, newest first: who, when, through what (Agent Hub, Agent Hub builder chat, MCP, API) and a summary of what changed. Same history as the Versions list in Agent Hub; `version` is the input of `mspbotsagent_rollback_agent` | `agent_id` (required), `limit` (optional, default 20, max 100) |
+| `mspbotsagent_update_agent` | **Write tool; edits the live agent.** A switched-off agent is changed at once. A switched-on agent is changed only after the person confirmed (PRD-22577): the first call writes nothing and returns the change list (before/after per part) with a one-time confirmation value; the client shows it and asks the person; a second call with `confirmation` applies exactly that change (single use, this agent and this change only, 10 minutes; refused if the agent changed in between). `dry_run` returns the change list for any agent and writes nothing. Effective from the agent's next run; recorded in its version history as made through the MCP connector, marked confirmed when a value was used. Changes instructions, name, description, a fixed list of settings and skills on/off; cannot switch the agent on/off. Instructions must end with the "How to write your final reply" section from the server instructions | `agent_id` (required), `name`, `description`, `instructions`, `settings` (`model`, `toolCallLimit`, `recursionLimit`, `maxRunTimeSeconds`, `creditBudgetPerRun`, `circuitBreakerMaxRuns`, `circuitBreakerWindowMinutes`, `allowReply`, `askMemory`), `skills` (`[{ref, enabled, type}]`), `version_note`, `dry_run`, `confirmation` — at least one change, or `confirmation` alone |
+| `mspbotsagent_list_versions` | Read only. An agent's versions, newest first: who, when, through what (Agent Hub, Agent Hub builder chat, MCP, API) and a summary of what changed; `confirmed: true` on a change applied with an update_agent confirmation value. Same history as the Versions list in Agent Hub; `version` is the input of `mspbotsagent_rollback_agent` | `agent_id` (required), `limit` (optional, default 20, max 100) |
 | `mspbotsagent_rollback_agent` | **Write tool; destructive.** Restores an earlier version as the agent's live configuration; recorded as a new version naming the person. Owners and the dev role only. Does not change the agent's on/off state and does not stop a run in progress. Repeating the call is safe (`changed: false` when the content is already equal) | `agent_id` (required), `version` (required, number from `mspbotsagent_list_versions`) |
+| `mspbotsagent_list_runs` | Read only. Recent runs of one agent (or the whole tenant), newest first, as text: status, start time, trigger kind (live, rehearsal, test), cost in credits, approvals waiting, and the ids `mspbotsagent_get_run` needs. Cost is read per run from the run detail, so it matches Agent Hub; "cost unavailable" means not known | `agent_id`, `status` (running, success, failed, waiting_approval, stopped), `since`, `until` (ISO time), `page`, `page_size` (all optional; default 10, max 20) |
+| `mspbotsagent_get_run` | Read only. One run as text: steps in order, approvals waiting and their state, cost in credits, and the error for a failed run. Secrets in step input, output and approval arguments are shown masked. A run of another tenant answers `not_found`. Cannot start, stop or decide anything | `agent_id`, `run_id`, `thread_id` (all required, from `mspbotsagent_list_runs`) |
 | `mspbotsagent_archive_agent` | **Write tool; destructive.** Archives a switched-off agent: it disappears from `mspbotsagent_list_agents` and the Agent Hub agents list and runs nothing; its versions, runs and usage/cost are kept and `mspbotsagent_get_agent` still returns it marked `archived`. Owners (and the dev role), or a workspace admin when the agent has no owner. A switched-on agent is refused ("switch it off in Agent Hub first"); the tool never switches an agent off. No restore. Repeating the call is safe (`changed: false`) | `agent_id` (required) |
 
 Rule object shapes:
@@ -234,7 +242,7 @@ agent row.
 | Tool | What it does | Parameters |
 |---|---|---|
 | `mspbotsagent_list_agents` | List the caller's own tenant's agents: `id` / `name` / `status` / `active` / `owners` (read-only) | `search` (name/description/model substring), `page` (default 1), `page_size` (default 20, max 100) |
-| `mspbotsagent_get_agent` | Read one agent's full definition: name, description, model, prompt, `permission`, `interruptOn`, `review`, `approval`, `steps`/`toolCallLimit`/`recursionLimit`, status, `active`, `owners`, plus the selected `connectors`, the platform's always-on `system_connectors` and the `triggers` (null with `config_unavailable` if that read fails) (read-only) | `agent_id` (required) |
+| `mspbotsagent_get_agent` | Read one agent's full definition: name, description, model, prompt, `permission`, `interruptOn`, `review`, `approval`, `steps`/`toolCallLimit`/`recursionLimit`, status, `active`, `owners`, plus the selected `connectors`, the platform's always-on `system_connectors` and the `triggers` (null with `config_unavailable` if that read fails), and `approver` (per-tool Approver of the tools that ask first; null with `approver_unavailable` if that read fails) (read-only) | `agent_id` (required) |
 | `mspbotsagent_upload_agent` | Upload a locally built agent definition as a new agent that starts switched off (only a person switches it on in Agent Hub or on the agent page) with the restricted permission default; optional `connectors` and `triggers` are validated before anything is created (unknown or not-installed connector, or invalid trigger, refuses the call) and read back in the answer, `partial: true` if one write fails after creation; `prompt` must end with the "How to write your final reply" section from the server instructions | `name` (required), `model` (required), `prompt`, `description`, `permission`, `interrupt_on`, `review` (`{rules, max_iterations}`), `approval` (`{rules}`), `steps`, `tool_call_limit`, `recursion_limit`, `owners` (tenant user ids; optional when you are signed in as a person through the Connector: you become the owner and creator, required with the workspace key alone), `connectors` (ids or integration keys, max 20), `triggers` (max 10; no `enabled`/`run`) |
 | `mspbotsagent_validate_agent` | Check an agent package before uploading it: runs every check `upload_agent` runs before creating an agent and returns the same error text (a missing connector is named; a taken name too), or `valid: true`; read-only, nothing is created | same as `mspbotsagent_upload_agent` |
 | `mspbotsagent_list_skills` | List the skills available to agents in the tenant (MSPbots and the tenant's own): name, scope, one-line description, enabled; read-only | none |
