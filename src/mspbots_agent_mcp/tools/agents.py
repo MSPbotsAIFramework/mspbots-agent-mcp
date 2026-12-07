@@ -197,15 +197,27 @@ def _asks_first(tool: str, permission: Any, interrupt_on: Any) -> bool:
     )
 
 
+def _needs_directory(approver: Any) -> bool:
+    """True when some "A specific user" choice is an email (needs the tenant directory)."""
+    return isinstance(approver, dict) and any(
+        isinstance(c, dict)
+        and c.get("mode") == "user"
+        and isinstance(c.get("user"), str)
+        and "@" in c["user"]
+        for c in approver.values()
+    )
+
+
 def _approver_problem(
-    approver: Any, permission: Any, interrupt_on: Any, owners: Any
+    approver: Any, permission: Any, interrupt_on: Any, directory: Any
 ) -> tuple[str | None, dict]:
     """PRD-22474: why `approver` cannot be written, or None, plus the per-tool PUT bodies.
 
     The platform does not check that a tool asks first, so it is checked here,
-    before anything is written. `permission` / `interrupt_on` / `owners` are the
-    effective values after this call. An email for "A specific user" is
-    replaced by that owner's id; the platform's route takes ids only.
+    before anything is written. `permission` / `interrupt_on` are the effective
+    values after this call. An email for "A specific user" is replaced by that
+    tenant user's id through `directory` (the tenant's `/api/agents/directory`
+    rows, or None when it could not be read); the platform's route takes ids only.
     """
     if not isinstance(approver, dict) or not approver:
         return "Error: approver must be a map of tool -> {\"mode\": ..., \"user\": ...}", {}
@@ -226,7 +238,7 @@ def _approver_problem(
         )
     by_email = {
         str(o.get("email")).lower(): o.get("userId")
-        for o in owners or []
+        for o in directory or []
         if isinstance(o, dict) and o.get("email") and o.get("userId")
     }
     bodies: dict = {}
@@ -244,18 +256,23 @@ def _approver_problem(
         user = choice.get("user")
         if not isinstance(user, str) or not user.strip():
             return (
-                f'Error: approver for {tool} with mode "user" needs "user" (the MSPbots user id). '
+                f'Error: approver for {tool} with mode "user" needs "user" (the MSPbots user id or email). '
                 "Nothing was changed.",
                 {},
             )
         user = user.strip()
         if "@" in user:
+            if directory is None:
+                return (
+                    f"Error: could not load the tenant's users to look up {user}; send the "
+                    "MSPbots user id or try again. Nothing was changed.",
+                    {},
+                )
             user_id = by_email.get(user.lower())
             if not user_id:
                 return (
-                    f"Error: approver for {tool}: the platform needs the user's id, and {user} "
-                    "is not one of the agent's owners, so its id is unknown. Send the MSPbots "
-                    "user id. Nothing was changed.",
+                    f"Error: approver for {tool}: {user} is not a user of this tenant. "
+                    "Nothing was changed.",
                     {},
                 )
             user = user_id
@@ -756,7 +773,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             Field(
                 description=(
                     "Per-tool Approver, only for tools that ask first. Map of tool -> "
-                    '{"mode": "owner" | "user" | "agent", "user": "<MSPbots user id>"}: '
+                    '{"mode": "owner" | "user" | "agent", "user": "<MSPbots user id or email>"}: '
                     'owner = Owner, user = A specific user (needs "user"), agent = Set by '
                     "the agent at run time. Applies only to the tools listed; others keep "
                     'theirs. Example: {"write_file": {"mode": "agent"}}'
@@ -876,11 +893,17 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             if stored.get("policyError") is True:
                 # the stored permission cannot be trusted to say who asks first
                 return await _guard_policy(client, agent_id)
+            directory = None
+            if _needs_directory(approver):
+                try:
+                    directory = ((await client.get("/api/agents/directory")) or {}).get("data")
+                except AgentError:
+                    directory = None
             problem, approver_bodies = _approver_problem(
                 approver,
                 permission if permission is not None else stored.get("permission"),
                 interrupt_on if interrupt_on is not None else stored.get("interruptOn"),
-                owners if owners is not None else stored.get("owners"),
+                directory,
             )
             if problem:
                 return problem
@@ -1152,9 +1175,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         # PRD-22474: the per-tool Approver (PRD-22467's route); a failing read, or a platform
         # without the route, degrades to null like the config read above.
         try:
-            rows = ((await client.get(f"/api/agents/{agent_id}/tool-approvers")) or {}).get(
-                "approvers"
-            )
+            # INT answers {"success", "data": {"approvers": [...]}}; accept a bare "approvers" too.
+            got = (await client.get(f"/api/agents/{agent_id}/tool-approvers")) or {}
+            rows = (got.get("data") or got).get("approvers")
             detail["approver"] = _approver_view(
                 rows, detail.get("permission"), detail.get("interruptOn")
             )
