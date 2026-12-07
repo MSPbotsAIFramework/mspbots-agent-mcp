@@ -1,6 +1,6 @@
 # PRD-22580 · Code review
 
-Status: frozen @ 25de63a
+Status: frozen @ 03fc81e
 
 ## Round 1 · 2026-12-01 · reviewed dev/PRD-22580 @ 25de63a (base 20f9a09)
 
