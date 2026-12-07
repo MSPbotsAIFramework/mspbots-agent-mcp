@@ -1,0 +1,255 @@
+[
+  {
+    "id": "TC1",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given the server is created, When its instructions are read, Then they contain the approver paragraph with the card's names exactly and the three points, before the 'output for people' paragraph which is still last",
+    "tests": [
+      "tests/test_approver.py",
+      "tests/test_tools.py"
+    ],
+    "priority": "P1",
+    "data": "none (in-process)",
+    "data_ready": true,
+    "notes": "",
+    "precond": "none (in-process)",
+    "steps": [
+      "Create the server",
+      "Read instructions"
+    ],
+    "expect": "Paragraph present with exact names; BUILDER_PARAGRAPH is the tail"
+  },
+  {
+    "id": "TC2",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given tools/list, Then upsert_agent_permissions gains one sentence of at most 200 characters and the approver parameter, and no other tool differs from the pinned snapshot",
+    "tests": [
+      "tests/test_approver.py",
+      "tests/test_tools.py"
+    ],
+    "priority": "P1",
+    "data": "none (in-process)",
+    "data_ready": true,
+    "notes": "",
+    "precond": "none (in-process)",
+    "steps": [
+      "list_tools in-process",
+      "Compare with the pinned snapshot"
+    ],
+    "expect": "Only upsert_agent_permissions differs; sentence <= 200 chars and last paragraph"
+  },
+  {
+    "id": "TC3",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "auto",
+    "text": "Given a stub agent whose write tool asks first, When approver is sent for each of the three modes, Then the platform stub receives the matching PUT to the tool-approvers route",
+    "tests": [
+      "tests/test_approver.py"
+    ],
+    "priority": "P1",
+    "data": "none (in-process)",
+    "data_ready": true,
+    "notes": "",
+    "precond": "none (in-process)",
+    "steps": [
+      "Stub agent with write_file ask",
+      "Call upsert with mode agent, user, owner"
+    ],
+    "expect": "PUT /api/agents/a1/tool-approvers/write_file with {mode:agent}, {mode:user,userId}, {mode:owner}"
+  },
+  {
+    "id": "TC4",
+    "ac": "AC4",
+    "dw": "DW3",
+    "type": "auto",
+    "text": "Given a tool with Asks first off, When approver is sent for it alone or with permission/owners, Then the answer is plain text starting 'Error:' and no PUT is made at all",
+    "tests": [
+      "tests/test_approver.py"
+    ],
+    "priority": "P1",
+    "data": "none (in-process)",
+    "data_ready": true,
+    "notes": "",
+    "precond": "none (in-process)",
+    "steps": [
+      "Stub agent with write_file allow",
+      "Call upsert with approver only; again with permission+owners+approver"
+    ],
+    "expect": "Text starts 'Error:'; stub records zero PUTs"
+  },
+  {
+    "id": "TC5",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "auto",
+    "text": "Given stored approvers, When get_agent is called, Then it returns the per-tool map (Owner default for asking tools); on a failed read it returns null and approver_unavailable",
+    "tests": [
+      "tests/test_approver.py"
+    ],
+    "priority": "P1",
+    "data": "none (in-process)",
+    "data_ready": true,
+    "notes": "",
+    "precond": "none (in-process)",
+    "steps": [
+      "Stub approvers route",
+      "Call get_agent; again with the route failing"
+    ],
+    "expect": "approver map present; null plus approver_unavailable true on failure"
+  },
+  {
+    "id": "TC6",
+    "ac": "AC7",
+    "dw": "DW6",
+    "type": "auto",
+    "text": "Given upload_agent is called with a prompt, Then the platform stub receives exactly that prompt and nothing is added",
+    "tests": [
+      "tests/test_approver.py"
+    ],
+    "priority": "P1",
+    "data": "none (in-process)",
+    "data_ready": true,
+    "notes": "",
+    "precond": "none (in-process)",
+    "steps": [
+      "Call upload_agent with a prompt that has no approver text"
+    ],
+    "expect": "POST body prompt equals the text sent"
+  },
+  {
+    "id": "TC7",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "manual",
+    "text": "Given the branch, Then uv run pytest passes and tools/list differs from main only in upsert_agent_permissions",
+    "priority": "P1",
+    "data": "none (local)",
+    "data_ready": true,
+    "notes": "Run on INT in the test stage; see the Test cases section of docs/tickets/PRD-22474.md",
+    "precond": "none (local)",
+    "steps": [
+      "Run uv run pytest",
+      "Diff tools/list of main and the branch"
+    ],
+    "expect": "All tests pass; only upsert_agent_permissions differs"
+  },
+  {
+    "id": "TC8",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "Given the INT server, When the MCP initialize answer is read as a client receives it, Then it holds the three points with the names exactly",
+    "priority": "P1",
+    "data": "INT agent MCP URL and 2q API key",
+    "data_ready": false,
+    "notes": "Run on INT in the test stage; see the Test cases section of docs/tickets/PRD-22474.md",
+    "precond": "INT agent MCP URL and API key",
+    "steps": [
+      "Connect a client to the INT agent MCP",
+      "Read the initialize instructions"
+    ],
+    "expect": "Paragraph with Approver, Owner, A specific user, Set by the agent at run time, approver and the fallback order",
+    "data_needs": "INT agent MCP URL and an API key for tenant 2q (and a test agent, two 2q users, PRD-22467 on INT)",
+    "data_from": "PRD-22474 dev names them in the QA comment; Tom Lan / MSPbots platform team for the key"
+  },
+  {
+    "id": "TC9",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "Given a test agent on INT whose write tool asks first, When set through the MCP to Owner, A specific user and Set by the agent at run time in turn, Then get_agent returns each choice and the Tools & approvals page shows the same",
+    "priority": "P1",
+    "data": "INT agent MCP URL, 2q API key, test agent, two 2q users",
+    "data_ready": false,
+    "notes": "Run on INT in the test stage; see the Test cases section of docs/tickets/PRD-22474.md",
+    "precond": "Test agent with write_file ask; two 2q users; PRD-22467 on INT",
+    "steps": [
+      "upsert_agent_permissions approver owner; get_agent; open the page",
+      "same with user (a 2q user id)",
+      "same with agent"
+    ],
+    "expect": "get_agent and the Tools & approvals page both show each choice after each call",
+    "data_needs": "INT agent MCP URL and an API key for tenant 2q (and a test agent, two 2q users, PRD-22467 on INT)",
+    "data_from": "PRD-22474 dev names them in the QA comment; Tom Lan / MSPbots platform team for the key"
+  },
+  {
+    "id": "TC10",
+    "ac": "AC4",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "Given the same agent with Asks first off on a tool, When an Approver is set for it, Then a plain-text error comes back and get_agent shows nothing changed",
+    "priority": "P1",
+    "data": "as TC9",
+    "data_ready": false,
+    "notes": "Run on INT in the test stage; see the Test cases section of docs/tickets/PRD-22474.md",
+    "precond": "As TC9 with write_file set to allow",
+    "steps": [
+      "Call upsert with approver for the allow tool",
+      "Call get_agent"
+    ],
+    "expect": "Plain-text Error: answer; permission, owners and approver unchanged",
+    "data_needs": "INT agent MCP URL and an API key for tenant 2q (and a test agent, two 2q users, PRD-22467 on INT)",
+    "data_from": "PRD-22474 dev names them in the QA comment; Tom Lan / MSPbots platform team for the key"
+  },
+  {
+    "id": "TC11",
+    "ac": "AC5",
+    "dw": "DW4",
+    "type": "manual",
+    "text": "Given a fresh Claude Code session on the INT MCP only, asked to build and upload an agent where the ticket's assigned person must approve the note, Then the instructions tell the agent to pass the assigned person's email as approver before asking and the write tool's Approver is Set by the agent at run time",
+    "priority": "P1",
+    "data": "INT agent MCP URL and 2q API key",
+    "data_ready": false,
+    "notes": "Run on INT in the test stage; see the Test cases section of docs/tickets/PRD-22474.md",
+    "precond": "Fresh Claude Code session connected only to the INT agent MCP",
+    "steps": [
+      "Ask: Build an agent that writes a note on a pasted ticket, where the person assigned to that ticket must approve the note, and upload it",
+      "Read the agent back with get_agent"
+    ],
+    "expect": "Instructions say to pass the assigned person's email as approver before asking; Approver is Set by the agent at run time",
+    "data_needs": "INT agent MCP URL and an API key for tenant 2q (and a test agent, two 2q users, PRD-22467 on INT)",
+    "data_from": "PRD-22474 dev names them in the QA comment; Tom Lan / MSPbots platform team for the key"
+  },
+  {
+    "id": "TC12",
+    "ac": "AC6",
+    "dw": "DW5",
+    "type": "manual",
+    "text": "Given a second session asked for an agent where the owner approves every note, Then its instructions do not mention approver and the write tool's Approver is Owner",
+    "priority": "P1",
+    "data": "INT agent MCP URL and 2q API key",
+    "data_ready": false,
+    "notes": "Run on INT in the test stage; see the Test cases section of docs/tickets/PRD-22474.md",
+    "precond": "As TC11",
+    "steps": [
+      "Ask: ...where the agent's owner approves every note",
+      "Read the agent back with get_agent"
+    ],
+    "expect": "No mention of approver in the instructions; Approver is Owner",
+    "data_needs": "INT agent MCP URL and an API key for tenant 2q (and a test agent, two 2q users, PRD-22467 on INT)",
+    "data_from": "PRD-22474 dev names them in the QA comment; Tom Lan / MSPbots platform team for the key"
+  },
+  {
+    "id": "TC13",
+    "ac": "AC7",
+    "dw": "DW6",
+    "type": "manual",
+    "text": "Given an agent uploaded directly through the tool, Then get_agent returns it exactly as sent",
+    "priority": "P1",
+    "data": "INT agent MCP URL and 2q API key",
+    "data_ready": false,
+    "notes": "Run on INT in the test stage; see the Test cases section of docs/tickets/PRD-22474.md",
+    "precond": "INT agent MCP URL and API key",
+    "steps": [
+      "upload_agent with a known prompt and settings",
+      "get_agent"
+    ],
+    "expect": "Stored prompt and settings equal what was sent; nothing added",
+    "data_needs": "INT agent MCP URL and an API key for tenant 2q (and a test agent, two 2q users, PRD-22467 on INT)",
+    "data_from": "PRD-22474 dev names them in the QA comment; Tom Lan / MSPbots platform team for the key"
+  }
+]
