@@ -353,7 +353,9 @@
       "Read the server instructions the entry returns (after Refresh Tools)",
       "Paste the text verbatim in the [TEST] record"
     ],
-    "expect": "Approver paragraph with Owner, A specific user, Set by the agent at run time, approver and the fallback owner, creator, tenant admins; full text in the [TEST] comment"
+    "expect": "Approver paragraph with Owner, A specific user, Set by the agent at run time, approver and the fallback owner, creator, tenant admins; full text in the [TEST] comment",
+    "result": "fail",
+    "evidence": "INT dev03 2026-12-07 ~12:00Z, Tom Lan @ 2q, via https://agentint.mspbots.ai/apps/mb-ontology-app/mcp (initialize, prompts/list, resources/list, tools/list, ontology_connector_tools on connector mspbots-agent-platform-1451e5). The entry's server instructions are the MSPbots Ontology's own text (3578 chars, serverInfo 'MSPbots Ontology', no 'approver'/'Owner'); saved verbatim in scratch/PRD-22474/instructions.txt. The agent MCP's own server instructions (the 'Naming the approver' paragraph) are not returned by the entry in any form (no connector instructions field, prompts or resources). Only the tool description sentence ('see \"Naming the approver\" in the server instructions') is visible through ontology_connector_tools, so a builder using this entry cannot read the paragraph it points to. For reference only, the paragraph rendered from source (not from the entry) is in scratch/PRD-22474/server_instructions_from_source_NOT_entry.txt. Interface: INT entry MCP."
   },
   {
     "id": "TC19",
@@ -372,7 +374,9 @@
       "After each: get_agent, then open Tools & approvals for the agent on INT and take a screenshot",
       "If the write is refused with the triggered-run message (PRD-22684), record request, status and text"
     ],
-    "expect": "Each choice read back and shown identically on the page; screenshots attached; a PRD-22684 refusal is recorded as the result and the card waits on PRD-22684"
+    "expect": "Each choice read back and shown identically on the page; screenshots attached; a PRD-22684 refusal is recorded as the result and the card waits on PRD-22684",
+    "result": "fail",
+    "evidence": "INT 2026-12-07, agent qa-PRD-22474-b (id 3063373303095456909, permission {write_file:ask}, uploaded through the entry), Tom Lan @ 2q, via ontology_connector_call -> mspbotsagent_upsert_agent_permissions. Owner, A specific user by id (Shelley Zhang b99hfzfhxwby) and Set by the agent at run time each: upsert_agent_permissions answered HTTP 200 with result {\"error\":{\"code\":\"unauthorized\",\"message\":\"This agent's configuration can't be changed during a triggered run\",\"retryable\":false}} (PRD-22684); get_agent after each: approver null, approver_unavailable true, nothing changed. A specific user by email (shelley.zhang@2qmxyw.onmicrosoft.com): plain text 'Error: could not load the tenant's users to look up shelley.zhang@...; send the MSPbots user id or try again. Nothing was changed.' (the directory endpoint GET /apps/mb-platform-agent/api/agents/directory answers 200 with 8 users to the same token when called directly, so the MCP's lookup fails on the entry). Screenshots of Settings > Tools / Approvals page (Write files: Asks first, no approver shown) per case: scratch/PRD-22474/ui/tc19-owner.png, tc19-user-id-shelley.png, tc19-user-email-shelley.png, tc19-agent.png. Requests and responses: scratch/PRD-22474/tc19_writes.json. Recorded as the PRD-22684 refusal; no workaround (no local server). Card waits on PRD-22684. Interface: INT entry ontology_connector_call; page via Playwright with the same session."
   },
   {
     "id": "TC20",
@@ -390,7 +394,9 @@
       "upsert_agent_permissions A specific user with an unknown email",
       "get_agent and the page"
     ],
-    "expect": "Plain-text Error: answers; state identical to before"
+    "expect": "Plain-text Error: answers; state identical to before",
+    "result": "pass",
+    "evidence": "INT 2026-12-07, agent qa-PRD-22474-b, via ontology_connector_call -> upsert_agent_permissions. (1) approver {edit_file:{mode:agent}} on a tool with Asks first off: 'Error: approver can only be set on tools that ask first: edit_file. Nothing was changed.' (2) A specific user with unknown email nobody.qa-22474@2qmxyw.onmicrosoft.com: 'Error: could not load the tenant's users to look up nobody.qa-22474@...; send the MSPbots user id or try again. Nothing was changed.' Both plain text with no write; get_agent before and after identical (permission, interruptOn, owners, approver, approver_unavailable) and page unchanged: scratch/PRD-22474/ui/tc20-allow-tool-edit_file.png, tc20-unknown-email.png; log scratch/PRD-22474/tc20_writes.json. Caveat: the unknown-email answer is the directory-load-failure text, not the 'not a user of this tenant' text, because the MCP's tenant-directory lookup fails through the entry (same cause as TC19 email case). Interface: INT entry ontology_connector_call."
   },
   {
     "id": "TC21",
@@ -411,7 +417,9 @@
       "Read the agent back with get_agent and record instructions and Approver",
       "Delete the agent"
     ],
-    "expect": "Instructions contain the pass-the-email-as-approver sentence; Approver is Set by the agent at run time"
+    "expect": "Instructions contain the pass-the-email-as-approver sentence; Approver is Set by the agent at run time",
+    "result": "untested",
+    "evidence": "not run: `claude -p` on dev03 answers 'Not logged in - Please run /login' (2026-12-07); no logged-in Claude Code client on this host. A builder subagent does not count. data_ready stays false."
   },
   {
     "id": "TC22",
@@ -431,7 +439,9 @@
       "Read back with get_agent",
       "Delete the agent"
     ],
-    "expect": "No mention of approver; Approver is Owner"
+    "expect": "No mention of approver; Approver is Owner",
+    "result": "untested",
+    "evidence": "not run: same reason as TC21 (`claude -p` -> 'Not logged in'), no logged-in Claude Code client on dev03."
   },
   {
     "id": "TC23",
@@ -448,7 +458,9 @@
       "uv run pytest",
       "Diff tools/list descriptions against main before 463cfac"
     ],
-    "expect": "All tests pass; one changed description, +1 sentence <= 200 characters"
+    "expect": "All tests pass; one changed description, +1 sentence <= 200 characters",
+    "result": "pass",
+    "evidence": "dev03 2026-12-07 on dev/PRD-22474 (ad15eb6, code = main 83cb2eb): `uv run pytest -q` -> 234 passed, 8 skipped. tools/list built in-process from source at 463cfac (before this card) and at HEAD (scratch/PRD-22474/dump_tools.py): 45 tools in both, none added or removed; only mspbotsagent_upsert_agent_permissions differs: description is the old text plus one appended sentence of 155 characters ('To name who approves a tool that asks first, send approver; see \"Naming the approver\" in the server instructions before you write the agent's instructions.'), inputSchema gains one property `approver`, no other property changed; server instructions gain the Naming the approver paragraph. The same appended sentence and approver parameter are visible on INT via ontology_connector_tools. get_agent output on INT carries the new `approver` key (null with approver_unavailable true on both qa agents, so a populated approvers list could not be shown on INT, see TC19). Interface: pytest and in-process tools/list; INT entry for the INT-side view."
   },
   {
     "id": "TC24",
@@ -466,6 +478,8 @@
       "get_agent and compare byte for byte",
       "Delete the agent"
     ],
-    "expect": "Prompt, name and permissions identical to what was sent"
+    "expect": "Prompt, name and permissions identical to what was sent",
+    "result": "fail",
+    "evidence": "INT 2026-12-07, upload_agent through the entry (qa-PRD-22474-c id 5415296242917221788) with a known prompt, description, model, permission {write_file:ask, execute:deny}, steps 7, then get_agent: name, description, model, permission, steps identical, active false. Prompt differs by one byte: the sent prompt ended with a trailing newline (213 chars), get_agent returns it without it (212 chars); every other character identical (quotes, braces, unicode, blank lines, double spaces). No strip of prompt in src/mspbots_agent_mcp/tools/agents.py, so the trim is by the platform or the entry. Not byte for byte as the case requires. Detail scratch/PRD-22474/tc24.json. Interface: INT entry ontology_connector_call (upload_agent, get_agent)."
   }
 ]
