@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .api_client import AgentClient
 from .config import Settings
+from .approver_guidance import APPROVER_PARAGRAPH
 from .final_reply_rule import BUILDER_PARAGRAPH
 
 # Per-request credential isolation via contextvars.
@@ -193,6 +194,8 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "agent's Twilio phone channel, not system settings. Typical flow: check connectors, then policy or SOP, "
             "then triggers. schedule_resume pauses the current run until a time. "
             "Credentials come only from request headers, never tool arguments.\n\n"
+            + APPROVER_PARAGRAPH
+            + "\n\n"
             + BUILDER_PARAGRAPH
             # NOTE: the agent-skill tool group (mspbotsagent_*_agent_skill) is temporarily
             # disabled — see the commented-out skills.register() call below. Restore the

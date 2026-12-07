@@ -178,8 +178,14 @@ async def test_get_agent_projects_full_definition():
         "system_connectors": None,
         "triggers": None,
         "config_unavailable": True,
+        # PRD-22474: the same stub answers the tool-approvers read without a list.
+        "approver": {},
     }
-    assert client.gets == [("/api/agents/agt_01HX0001", None), ("/api/agents/agt_01HX0001/config", None)]
+    assert client.gets == [
+        ("/api/agents/agt_01HX0001", None),
+        ("/api/agents/agt_01HX0001/config", None),
+        ("/api/agents/agt_01HX0001/tool-approvers", None),
+    ]
 
 
 # AC5: reject before any request is sent.
