@@ -24,15 +24,27 @@ AGENT = {
         "owners": [{"userId": "u_own", "name": "Olive Owner", "email": "Olive@x.com"}],
     }
 }
+DIRECTORY = {
+    "success": True,
+    "data": [
+        {"userId": "u_own", "name": "Olive Owner", "email": "olive@x.com"},
+        {"userId": "u_shel", "name": "Shelley Zhang", "email": "Shelley.Zhang@x.com"},
+    ],
+}
 ACK = {"success": True, "id": "a1", "updatedAt": "T"}
 
 
 class _Stub:
-    def __init__(self, approvers=None, approver_exc=None, put_exc=None):
-        self.puts, self.approvers = [], approvers or []
-        self.approver_exc, self.put_exc = approver_exc, put_exc
+    def __init__(self, approvers=None, approver_exc=None, put_exc=None, directory_exc=None):
+        self.puts, self.approvers, self.gets = [], approvers or [], []
+        self.approver_exc, self.put_exc, self.directory_exc = approver_exc, put_exc, directory_exc
 
     async def get(self, path, params=None):
+        self.gets.append(path)
+        if path == "/api/agents/directory":
+            if self.directory_exc:
+                raise self.directory_exc
+            return DIRECTORY
         if path.endswith("/tool-approvers"):
             if self.approver_exc:
                 raise self.approver_exc
@@ -211,3 +223,37 @@ async def test_upload_stores_prompt_exactly_as_sent():
     )
     assert stub.posts and stub.posts[0]["prompt"] == "Only this."
     assert "approver" not in json.dumps(stub.posts[0])
+
+
+# TC14
+@pytest.mark.asyncio
+async def test_email_of_non_owner_resolves_through_directory():
+    stub = _Stub()
+    choice = {"mode": "user", "user": "shelley.zhang@X.com"}
+    await _call(UPSERT, {"agent_id": "a1", "approver": {"write_file": choice}}, stub)
+    assert stub.puts == [
+        ("/api/agents/a1/tool-approvers/write_file", {"mode": "user", "userId": "u_shel"})
+    ]
+
+
+@pytest.mark.asyncio
+async def test_directory_read_only_when_an_email_is_sent():
+    stub = _Stub()
+    await _call(UPSERT, {"agent_id": "a1", "approver": {"write_file": {"mode": "user", "user": "u_9"}}}, stub)
+    assert "/api/agents/directory" not in stub.gets
+
+
+# TC15
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "stub,email,expect",
+    [
+        (_Stub(), "nobody@x.com", "is not a user of this tenant"),
+        (_Stub(directory_exc=AgentError(500, "boom")), "olive@x.com", "could not load the tenant's users"),
+    ],
+)
+async def test_unknown_email_or_unreadable_directory_is_refused(stub, email, expect):
+    args = {"agent_id": "a1", "approver": {"write_file": {"mode": "user", "user": email}}}
+    text = await _call(UPSERT, args, stub)
+    assert text.startswith("Error:") and expect in text and "Nothing was changed" in text
+    assert stub.puts == []
