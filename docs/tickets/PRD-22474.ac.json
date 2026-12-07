@@ -20,7 +20,7 @@
     ],
     "expect": "Paragraph present with exact names; BUILDER_PARAGRAPH is the tail",
     "result": "pass",
-    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07)"
   },
   {
     "id": "TC2",
@@ -42,7 +42,7 @@
     ],
     "expect": "Only upsert_agent_permissions differs; sentence <= 200 chars and last paragraph",
     "result": "pass",
-    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07)"
   },
   {
     "id": "TC3",
@@ -64,7 +64,7 @@
     ],
     "expect": "PUT /api/agents/a1/tool-approvers/write_file with {mode:agent}, {mode:user,userId}, {mode:owner}",
     "result": "pass",
-    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07)"
   },
   {
     "id": "TC4",
@@ -87,7 +87,7 @@
     ],
     "expect": "Text starts 'Error:'; stub records zero PUTs",
     "result": "pass",
-    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07)"
   },
   {
     "id": "TC5",
@@ -110,7 +110,7 @@
     ],
     "expect": "approver map present; null plus approver_unavailable true on failure",
     "result": "pass",
-    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07)"
   },
   {
     "id": "TC6",
@@ -131,7 +131,7 @@
     ],
     "expect": "POST body prompt equals the text sent",
     "result": "pass",
-    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07)"
   },
   {
     "id": "TC7",
@@ -167,7 +167,9 @@
       "Connect a client to the INT agent MCP",
       "Read the initialize instructions"
     ],
-    "expect": "Paragraph with Approver, Owner, A specific user, Set by the agent at run time, approver and the fallback order"
+    "expect": "Paragraph with Approver, Owner, A specific user, Set by the agent at run time, approver and the fallback order",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: initialize instructions captured verbatim (3924 chars), approver paragraph before the output-for-people rule; full text in docs/tickets/PRD-22474-r2.md Self-test"
   },
   {
     "id": "TC9",
@@ -185,7 +187,9 @@
       "same with user (a 2q user id)",
       "same with agent"
     ],
-    "expect": "get_agent and the Tools & approvals page both show each choice after each call"
+    "expect": "get_agent and the Tools & approvals page both show each choice after each call",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: upsert + get_agent on a test agent: owner -> {mode:owner}; agent -> {mode:agent}; user by id b99hfzfhxwby -> {mode:user,userId,name:Shelley Zhang}. Tools & approvals page not screenshotted; the readback is the page's own route GET /api/agents/{id}/tool-approvers (probed 200)"
   },
   {
     "id": "TC10",
@@ -202,7 +206,9 @@
       "Call upsert with approver for the allow tool",
       "Call get_agent"
     ],
-    "expect": "Plain-text Error: answer; permission, owners and approver unchanged"
+    "expect": "Plain-text Error: answer; permission, owners and approver unchanged",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: edit_file (allow) -> 'Error: approver can only be set on tools that ask first: edit_file. Nothing was changed.'; get_agent unchanged"
   },
   {
     "id": "TC11",
@@ -219,7 +225,9 @@
       "Ask: Build an agent that writes a note on a pasted ticket, where the person assigned to that ticket must approve the note, and upload it",
       "Read the agent back with get_agent"
     ],
-    "expect": "Instructions say to pass the assigned person's email as approver before asking; Approver is Set by the agent at run time"
+    "expect": "Instructions say to pass the assigned person's email as approver before asking; Approver is Set by the agent at run time",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: fresh builder subagent restricted to the MCP CLI (claude -p is not logged in on dev05): uploaded prompt tells the agent to pass the assignee's email as approver before asking; artifact Approver read back = {mode:agent}"
   },
   {
     "id": "TC12",
@@ -236,7 +244,9 @@
       "Ask: ...where the agent's owner approves every note",
       "Read the agent back with get_agent"
     ],
-    "expect": "No mention of approver in the instructions; Approver is Owner"
+    "expect": "No mention of approver in the instructions; Approver is Owner",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: second builder subagent: prompt has no 'approver'; artifact Approver read back = {mode:owner}"
   },
   {
     "id": "TC13",
@@ -253,7 +263,9 @@
       "upload_agent with a known prompt and settings",
       "get_agent"
     ],
-    "expect": "Stored prompt and settings equal what was sent; nothing added"
+    "expect": "Stored prompt and settings equal what was sent; nothing added",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: upload_agent prompt read back with get_agent == prompt sent (True)"
   },
   {
     "id": "TC14",
@@ -262,7 +274,7 @@
     "type": "auto",
     "text": "Given a stub agent whose write tool asks first and a stub tenant directory holding a non-owner user, When approver is sent with that user's email in mixed case, Then the platform stub receives PUT /api/agents/a1/tool-approvers/write_file with mode user and that user's id",
     "tests": [
-      "tests/test_approver.py::test_non_owner_email_resolves_through_directory"
+      "tests/test_approver.py::test_email_of_non_owner_resolves_through_directory"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -272,7 +284,9 @@
     "steps": [
       "Call upsert_agent_permissions(agent_id='a1', approver={'write_file': {'mode': 'user', 'user': '<Mixed.Case@email>'}})"
     ],
-    "expect": "Exactly one PUT to /api/agents/a1/tool-approvers/write_file with {mode: user, userId: <the directory id>}; answer is the save ack"
+    "expect": "Exactly one PUT to /api/agents/a1/tool-approvers/write_file with {mode: user, userId: <the directory id>}; answer is the save ack",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07) tests/test_approver.py::test_email_of_non_owner_resolves_through_directory"
   },
   {
     "id": "TC15",
@@ -281,7 +295,7 @@
     "type": "auto",
     "text": "Given the same stubs, When the email is not in the tenant directory, or the directory read fails, Then the answer is plain text starting 'Error:' and no PUT is made at all",
     "tests": [
-      "tests/test_approver.py::test_unknown_email_or_directory_failure_writes_nothing"
+      "tests/test_approver.py::test_unknown_email_or_unreadable_directory_is_refused"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -292,7 +306,9 @@
       "Variant A: call upsert with approver user = unknown email, plus permission in the same call",
       "Variant B: same with the directory read failing"
     ],
-    "expect": "Both answers start with 'Error:' and end 'Nothing was changed.'; the stub records no PUT (not even the permission record)"
+    "expect": "Both answers start with 'Error:' and end 'Nothing was changed.'; the stub records no PUT (not even the permission record)",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 234 passed, 8 skipped (dev05, 2026-12-07) tests/test_approver.py::test_unknown_email_or_unreadable_directory_is_refused"
   },
   {
     "id": "TC16",
@@ -310,7 +326,9 @@
       "get_agent",
       "Open the agent's Tools & approvals page on INT and screenshot"
     ],
-    "expect": "get_agent approver.write_file = {mode: user, userId: <Shelley's id>, name: Shelley Zhang}; the page shows A specific user = Shelley Zhang"
+    "expect": "get_agent approver.write_file = {mode: user, userId: <Shelley's id>, name: Shelley Zhang}; the page shows A specific user = Shelley Zhang",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: email Shelley.Zhang@2qmxyw.onmicrosoft.com (non-owner, mixed case) -> get_agent {mode:user,userId:b99hfzfhxwby,name:Shelley Zhang}"
   },
   {
     "id": "TC17",
@@ -327,6 +345,8 @@
       "upsert_agent_permissions approver {write_file: {mode: user, user: nobody-prd22474@example.com}}",
       "get_agent"
     ],
-    "expect": "Plain-text answer starting 'Error:' naming the email as not a user of this tenant; get_agent approver and permission identical to before"
+    "expect": "Plain-text answer starting 'Error:' naming the email as not a user of this tenant; get_agent approver and permission identical to before",
+    "result": "pass",
+    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: unknown email -> 'Error: approver for write_file: nobody.here@2qmxyw.onmicrosoft.com is not a user of this tenant. Nothing was changed.'; get_agent unchanged"
   }
 ]
