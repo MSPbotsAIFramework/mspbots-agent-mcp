@@ -10,6 +10,7 @@ from pydantic import Field
 
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
+from ..approver_guidance import APPROVER_DESCRIPTION_SENTENCE
 from ..final_reply_rule import (
     INSTRUCTIONS_PARAM_SENTENCE,
     PROMPT_PARAM_SENTENCE,
@@ -182,6 +183,101 @@ async def _guard_policy(client: AgentClient, agent_id: str) -> str | None:
             False,
         )
     return None
+
+
+
+_APPROVER_MODES = {"owner", "user", "agent"}
+_APPROVER_UNAVAILABLE = "Approver settings are not available on this platform yet."
+
+
+def _asks_first(tool: str, permission: Any, interrupt_on: Any) -> bool:
+    """A tool asks first when its permission is "ask" or it is in interrupt_on."""
+    return (isinstance(permission, dict) and permission.get(tool) == "ask") or (
+        isinstance(interrupt_on, dict) and bool(interrupt_on.get(tool))
+    )
+
+
+def _approver_problem(
+    approver: Any, permission: Any, interrupt_on: Any, owners: Any
+) -> tuple[str | None, dict]:
+    """PRD-22474: why `approver` cannot be written, or None, plus the per-tool PUT bodies.
+
+    The platform does not check that a tool asks first, so it is checked here,
+    before anything is written. `permission` / `interrupt_on` / `owners` are the
+    effective values after this call. An email for "A specific user" is
+    replaced by that owner's id; the platform's route takes ids only.
+    """
+    if not isinstance(approver, dict) or not approver:
+        return "Error: approver must be a map of tool -> {\"mode\": ..., \"user\": ...}", {}
+    approver = _normalize_legacy_tool_keys(approver)
+    bad = _invalid_bare_tool_ids(approver)
+    if bad or any("." in str(k) for k in approver):
+        return (
+            "Error: approver keys must be built-in tool ids ("
+            f"{', '.join(sorted(_KNOWN_BUILTIN_TOOL_IDS))}); connector tools have no Approver here.",
+            {},
+        )
+    no_ask = sorted(t for t in approver if not _asks_first(t, permission, interrupt_on))
+    if no_ask:
+        return (
+            f"Error: approver can only be set on tools that ask first: {', '.join(no_ask)}. "
+            "Nothing was changed.",
+            {},
+        )
+    by_email = {
+        str(o.get("email")).lower(): o.get("userId")
+        for o in owners or []
+        if isinstance(o, dict) and o.get("email") and o.get("userId")
+    }
+    bodies: dict = {}
+    for tool, choice in approver.items():
+        mode = choice.get("mode") if isinstance(choice, dict) else None
+        if mode not in _APPROVER_MODES:
+            return (
+                f'Error: approver for {tool} needs "mode": "owner" (Owner), "user" '
+                '(A specific user) or "agent" (Set by the agent at run time). Nothing was changed.',
+                {},
+            )
+        if mode != "user":
+            bodies[tool] = {"mode": mode}
+            continue
+        user = choice.get("user")
+        if not isinstance(user, str) or not user.strip():
+            return (
+                f'Error: approver for {tool} with mode "user" needs "user" (the MSPbots user id). '
+                "Nothing was changed.",
+                {},
+            )
+        user = user.strip()
+        if "@" in user:
+            user_id = by_email.get(user.lower())
+            if not user_id:
+                return (
+                    f"Error: approver for {tool}: the platform needs the user's id, and {user} "
+                    "is not one of the agent's owners, so its id is unknown. Send the MSPbots "
+                    "user id. Nothing was changed.",
+                    {},
+                )
+            user = user_id
+        bodies[tool] = {"mode": "user", "userId": user}
+    return None, bodies
+
+
+def _approver_view(rows: Any, permission: Any, interrupt_on: Any) -> dict:
+    """get_agent's `approver`: a tool -> choice map for every tool that asks first
+    (Owner when the platform stores nothing) plus any stored non-owner choice."""
+    stored = {r["tool"]: r for r in rows or [] if isinstance(r, dict) and r.get("tool")}
+    tools = {t for t in _KNOWN_BUILTIN_TOOL_IDS if _asks_first(t, permission, interrupt_on)}
+    tools |= {t for t, r in stored.items() if r.get("mode") in ("user", "agent")}
+    view = {}
+    for tool in sorted(tools):
+        row = stored.get(tool) or {}
+        entry = {"mode": row.get("mode") or "owner"}
+        for key in ("userId", "name"):
+            if row.get(key):
+                entry[key] = row[key]
+        view[tool] = entry
+    return view
 
 
 def _save_ack(result: Any, agent_id: str) -> Any:
@@ -621,6 +717,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         return dump_json(projected)
 
     @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @append_to_doc(APPROVER_DESCRIPTION_SENTENCE)
     async def mspbotsagent_upsert_agent_permissions(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         permission: Annotated[
@@ -651,6 +748,18 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             Field(
                 description=(
                     'List of {"userId", "name", "email"} objects who own the agent.'
+                )
+            ),
+        ] = None,
+        approver: Annotated[
+            dict | None,
+            Field(
+                description=(
+                    "Per-tool Approver, only for tools that ask first. Map of tool -> "
+                    '{"mode": "owner" | "user" | "agent", "user": "<MSPbots user id>"}: '
+                    'owner = Owner, user = A specific user (needs "user"), agent = Set by '
+                    "the agent at run time. Applies only to the tools listed; others keep "
+                    'theirs. Example: {"write_file": {"mode": "agent"}}'
                 )
             ),
         ] = None,
@@ -724,8 +833,11 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         client = client_factory()
         if client is None:
             return NO_TOKEN
-        if permission is None and interrupt_on is None and owners is None:
-            return "Error: provide at least one of 'permission', 'interrupt_on', or 'owners'"
+        if permission is None and interrupt_on is None and owners is None and approver is None:
+            return (
+                "Error: provide at least one of 'permission', 'interrupt_on', 'owners', "
+                "or 'approver'"
+            )
 
         # PRD-21381: normalize legacy bare tool ids (download / upload_artifact,
         # carried over from a prior get or an old cached instruction) to the
@@ -753,18 +865,56 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         if owners is not None:
             body["owners"] = owners
 
+        # PRD-22474: validate the Approver part against the settings this call leaves
+        # in place, before anything is written (the platform does not check it).
+        approver_bodies: dict = {}
+        if approver is not None:
+            try:
+                stored = await _fetch_agent_data(client, agent_id)
+            except AgentError as e:
+                return e.to_envelope()
+            if stored.get("policyError") is True:
+                # the stored permission cannot be trusted to say who asks first
+                return await _guard_policy(client, agent_id)
+            problem, approver_bodies = _approver_problem(
+                approver,
+                permission if permission is not None else stored.get("permission"),
+                interrupt_on if interrupt_on is not None else stored.get("interruptOn"),
+                owners if owners is not None else stored.get("owners"),
+            )
+            if problem:
+                return problem
+
         # policyError only makes permission/interruptOn unreliable — guard those,
         # but let an owners-only update through.
-        if "permission" in body or "interruptOn" in body:
+        elif "permission" in body or "interruptOn" in body:
             blocked = await _guard_policy(client, agent_id)
             if blocked:
                 return blocked
 
+        result = None
         try:
-            result = await client.put(f"/api/agents/{agent_id}", body)
-            return dump_json(_save_ack(result, agent_id))
+            if body:
+                result = await client.put(f"/api/agents/{agent_id}", body)
         except AgentError as e:
             return e.to_envelope()
+        saved: list[str] = []
+        for tool, choice in approver_bodies.items():
+            try:
+                await client.put(f"/api/agents/{agent_id}/tool-approvers/{tool}", choice)
+            except AgentError as e:
+                if not saved and not body and e.status_code == 404:
+                    return f"Error: {_APPROVER_UNAVAILABLE}"
+                left = [t for t in approver_bodies if t not in saved]
+                return (
+                    f"Error: the agent record was {'saved' if body else 'not changed'}; Approver "
+                    f"saved for: {', '.join(saved) or 'none'}; not saved: {', '.join(left)} "
+                    f"({e}). Repeat the same call; every write is safe to repeat."
+                )
+            saved.append(tool)
+        if result is None:
+            return dump_json({"success": True, "id": agent_id, "updatedAt": None})
+        return dump_json(_save_ack(result, agent_id))
 
     # ----- evaluation --------------------------------------------------
 
@@ -999,6 +1149,17 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             detail.update(
                 connectors=None, system_connectors=None, triggers=None, config_unavailable=True
             )
+        # PRD-22474: the per-tool Approver (PRD-22467's route); a failing read, or a platform
+        # without the route, degrades to null like the config read above.
+        try:
+            rows = ((await client.get(f"/api/agents/{agent_id}/tool-approvers")) or {}).get(
+                "approvers"
+            )
+            detail["approver"] = _approver_view(
+                rows, detail.get("permission"), detail.get("interruptOn")
+            )
+        except AgentError:
+            detail.update(approver=None, approver_unavailable=True)
         return dump_json(detail)
 
     # upload_agent is neither read-only, nor idempotent (see docstring), nor destructive — no
