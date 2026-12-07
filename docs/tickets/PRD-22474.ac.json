@@ -6,8 +6,8 @@
     "type": "auto",
     "text": "Given the server is created, When its instructions are read, Then they contain the approver paragraph with the card's names exactly and the three points, before the 'output for people' paragraph which is still last",
     "tests": [
-      "tests/test_approver.py",
-      "tests/test_tools.py"
+      "tests/test_approver.py::test_instructions_carry_paragraph_before_output_rule",
+      "tests/test_tools.py::test_service_instructions_present_and_bounded"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -18,7 +18,9 @@
       "Create the server",
       "Read instructions"
     ],
-    "expect": "Paragraph present with exact names; BUILDER_PARAGRAPH is the tail"
+    "expect": "Paragraph present with exact names; BUILDER_PARAGRAPH is the tail",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
   },
   {
     "id": "TC2",
@@ -27,8 +29,7 @@
     "type": "auto",
     "text": "Given tools/list, Then upsert_agent_permissions gains one sentence of at most 200 characters and the approver parameter, and no other tool differs from the pinned snapshot",
     "tests": [
-      "tests/test_approver.py",
-      "tests/test_tools.py"
+      "tests/test_approver.py::test_description_sentence_is_short_and_last"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -39,7 +40,9 @@
       "list_tools in-process",
       "Compare with the pinned snapshot"
     ],
-    "expect": "Only upsert_agent_permissions differs; sentence <= 200 chars and last paragraph"
+    "expect": "Only upsert_agent_permissions differs; sentence <= 200 chars and last paragraph",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
   },
   {
     "id": "TC3",
@@ -48,7 +51,7 @@
     "type": "auto",
     "text": "Given a stub agent whose write tool asks first, When approver is sent for each of the three modes, Then the platform stub receives the matching PUT to the tool-approvers route",
     "tests": [
-      "tests/test_approver.py"
+      "tests/test_approver.py::test_three_modes_put_the_platform_route"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -59,7 +62,9 @@
       "Stub agent with write_file ask",
       "Call upsert with mode agent, user, owner"
     ],
-    "expect": "PUT /api/agents/a1/tool-approvers/write_file with {mode:agent}, {mode:user,userId}, {mode:owner}"
+    "expect": "PUT /api/agents/a1/tool-approvers/write_file with {mode:agent}, {mode:user,userId}, {mode:owner}",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
   },
   {
     "id": "TC4",
@@ -68,7 +73,8 @@
     "type": "auto",
     "text": "Given a tool with Asks first off, When approver is sent for it alone or with permission/owners, Then the answer is plain text starting 'Error:' and no PUT is made at all",
     "tests": [
-      "tests/test_approver.py"
+      "tests/test_approver.py::test_tool_that_does_not_ask_is_refused_and_nothing_written",
+      "tests/test_approver.py::test_bad_choices_refused_before_writing"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -79,7 +85,9 @@
       "Stub agent with write_file allow",
       "Call upsert with approver only; again with permission+owners+approver"
     ],
-    "expect": "Text starts 'Error:'; stub records zero PUTs"
+    "expect": "Text starts 'Error:'; stub records zero PUTs",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
   },
   {
     "id": "TC5",
@@ -88,7 +96,8 @@
     "type": "auto",
     "text": "Given stored approvers, When get_agent is called, Then it returns the per-tool map (Owner default for asking tools); on a failed read it returns null and approver_unavailable",
     "tests": [
-      "tests/test_approver.py"
+      "tests/test_approver.py::test_get_agent_returns_approver_map",
+      "tests/test_approver.py::test_get_agent_degrades_to_null"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -99,7 +108,9 @@
       "Stub approvers route",
       "Call get_agent; again with the route failing"
     ],
-    "expect": "approver map present; null plus approver_unavailable true on failure"
+    "expect": "approver map present; null plus approver_unavailable true on failure",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
   },
   {
     "id": "TC6",
@@ -108,7 +119,7 @@
     "type": "auto",
     "text": "Given upload_agent is called with a prompt, Then the platform stub receives exactly that prompt and nothing is added",
     "tests": [
-      "tests/test_approver.py"
+      "tests/test_approver.py::test_upload_stores_prompt_exactly_as_sent"
     ],
     "priority": "P1",
     "data": "none (in-process)",
@@ -118,7 +129,9 @@
     "steps": [
       "Call upload_agent with a prompt that has no approver text"
     ],
-    "expect": "POST body prompt equals the text sent"
+    "expect": "POST body prompt equals the text sent",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 230 passed, 8 skipped (dev06, 2026-12-07)"
   },
   {
     "id": "TC7",
@@ -135,7 +148,9 @@
       "Run uv run pytest",
       "Diff tools/list of main and the branch"
     ],
-    "expect": "All tests pass; only upsert_agent_permissions differs"
+    "expect": "All tests pass; only upsert_agent_permissions differs",
+    "result": "pass",
+    "evidence": "uv run pytest -q: 230 passed; tools/list of main 463cfac vs branch (45 tools each): only mspbotsagent_upsert_agent_permissions differs (description +1 sentence of 155 chars, new parameter approver); placeholder-header smoke: /health 200, /mcp without headers 401, initialize carries 'Naming the approver', tools/list answers"
   },
   {
     "id": "TC8",
