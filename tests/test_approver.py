@@ -48,7 +48,7 @@ class _Stub:
         if path.endswith("/tool-approvers"):
             if self.approver_exc:
                 raise self.approver_exc
-            return {"approvers": self.approvers}
+            return {"success": True, "data": {"approvers": self.approvers}}  # INT shape
         if path.endswith("/config"):
             return {"data": {"tools": {"connectors": []}, "triggers": []}}
         return AGENT

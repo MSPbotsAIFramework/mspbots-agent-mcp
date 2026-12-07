@@ -1175,9 +1175,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         # PRD-22474: the per-tool Approver (PRD-22467's route); a failing read, or a platform
         # without the route, degrades to null like the config read above.
         try:
-            rows = ((await client.get(f"/api/agents/{agent_id}/tool-approvers")) or {}).get(
-                "approvers"
-            )
+            # INT answers {"success", "data": {"approvers": [...]}}; accept a bare "approvers" too.
+            got = (await client.get(f"/api/agents/{agent_id}/tool-approvers")) or {}
+            rows = (got.get("data") or got).get("approvers")
             detail["approver"] = _approver_view(
                 rows, detail.get("permission"), detail.get("interruptOn")
             )
