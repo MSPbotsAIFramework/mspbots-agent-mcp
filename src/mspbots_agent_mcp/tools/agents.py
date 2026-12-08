@@ -26,7 +26,7 @@ from ._agent_setup import (
     split_lifelines,
     validate_triggers,
 )
-from ._common import NO_TOKEN
+from ._common import CONNECTOR_TOOLS_DEFAULT_SENTENCE, NO_TOKEN
 from .triggers import trigger_body
 
 # Permissions, evaluation, and human-in-loop approval all live on the SAME
@@ -1192,6 +1192,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     # hint fits, the same category mspbotsagent_upsert_trigger's create-shaped half is already in.
     @mcp.tool()
     @append_to_doc(UPLOAD_DESCRIPTION_SENTENCE)
+    @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
     @append_to_doc(PAGE_LINK_SENTENCE)
     async def mspbotsagent_upload_agent(
         name: _P_NAME,
@@ -1294,8 +1295,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         for row in resolved_connectors:
             item = f"connector:{row.get('integration') or row.get('id')}"
             try:
+                # PRD-22711: initialTools "on" = the newly attached connector starts with its
+                # tools on (connector-declared default-off tools excepted); an older platform
+                # ignores the field.
                 res = await client.put(
-                    f"/api/agents/{agent_id}/connectors", {"id": row.get("id"), "enabled": True}
+                    f"/api/agents/{agent_id}/connectors",
+                    {"id": row.get("id"), "enabled": True, "initialTools": "on"},
                 )
             except AgentError as e:
                 failed.append({"item": item, "error": e.message})
