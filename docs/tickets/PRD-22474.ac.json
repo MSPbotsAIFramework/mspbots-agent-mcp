@@ -355,7 +355,7 @@
     ],
     "expect": "Approver paragraph with Owner, A specific user, Set by the agent at run time, approver and the fallback owner, creator, tenant admins; full text in the [TEST] comment",
     "result": "fail",
-    "evidence": "2026-12-08 INT (entry build deploy/prd-20261207-1-4-g9cb1cc6), as tom.lan@2q, agent qa-PRD-22474-a1 (deleted at the end via archive_agent, changed:true). initialize.instructions of the entry (3578 chars) is the ontology's own text and has no 'approver'; ontology_connector_tools lists mspbotsagent_upsert_agent_permissions with the new sentence 'To name who approves a tool that asks first, send approver; see \"Naming the approver\" in the server instructions...' but the instructions it points to are not relayed by the entry, so the three points are not visible to a client."
+    "evidence": "2026-12-08 INT entry build deploy/prd-20261207-1-17-g23b0855 (rerun, newer than r3 earlier runs), as tom.lan@2q: initialize.instructions (3578 chars) is the ontology own text, no \"approver\" / \"Naming the approver\"; the connector server instructions are not relayed by the entry. ontology_connector_tools lists the new description sentence."
   },
   {
     "id": "TC19",
@@ -376,7 +376,7 @@
     ],
     "expect": "Each choice read back and shown identically on the page; screenshots attached; a PRD-22684 refusal is recorded as the result and the card waits on PRD-22684",
     "result": "fail",
-    "evidence": "2026-12-08 INT (entry build deploy/prd-20261207-1-4-g9cb1cc6), as tom.lan@2q, agent qa-PRD-22474-a1 (deleted at the end via archive_agent, changed:true). upsert_agent_permissions with approver {write_file:{mode:agent}} and {mode:owner}: 'Error: the agent record was saved; Approver saved for: none; not saved: write_file (Agent Platform API error 403: This endpoint does not accept API key authentication)'. Email form: 'could not load the tenant's users to look up shelley.zhang@...; Nothing was changed'. User-id form: same 403. get_agent: approver null, approver_unavailable true after each. The PRD-22684 'triggered run' refusal is gone; a new refusal replaces it (the connector reaches the tool-approvers endpoint with an API key). No Approver could be set, so no page screenshots were possible."
+    "evidence": "2026-12-08 INT build g23b0855, agent qa-PRD-22474-b1 (archived): upsert approver {write_file:{mode:agent}} and {mode:owner}: \"Error: the agent record was saved; Approver saved for: none; not saved: write_file (Agent Platform API error 403: This endpoint does not accept API key authentication)\". Email form: \"could not load the tenant's users ... Nothing was changed\". get_agent: approver null, approver_unavailable true (also before any write). No Approver could be set, so no page screenshots."
   },
   {
     "id": "TC20",
@@ -396,7 +396,7 @@
     ],
     "expect": "Plain-text Error: answers; state identical to before",
     "result": "pass",
-    "evidence": "2026-12-08 INT (entry build deploy/prd-20261207-1-4-g9cb1cc6), as tom.lan@2q, agent qa-PRD-22474-a1 (deleted at the end via archive_agent, changed:true). approver on read_file (allow): 'Error: approver can only be set on tools that ask first: read_file. Nothing was changed.' Plain text, nothing changed. Unknown email: 'could not load the tenant's users to look up ...; Nothing was changed' (directory lookup fails through the entry, same cause as TC19)."
+    "evidence": "2026-12-08 INT build g23b0855, qa-PRD-22474-b1: approver on read_file (allow): \"Error: approver can only be set on tools that ask first: read_file. Nothing was changed.\" Plain text, nothing changed. Unknown-email branch cannot be reached: directory lookup fails with the API-key 403."
   },
   {
     "id": "TC21",
@@ -480,6 +480,6 @@
     ],
     "expect": "Prompt, name and permissions identical to what was sent",
     "result": "fail",
-    "evidence": "2026-12-08 INT (entry build deploy/prd-20261207-1-4-g9cb1cc6), as tom.lan@2q, agent qa-PRD-22474-a1 (deleted at the end via archive_agent, changed:true). upload_agent prompt 'Qa test prompt for PRD-22474.\\nSecond line with trailing newline.\\n' came back from the upload and from get_agent without the trailing newline. Name, model, permission identical. Same entry-side trim reported earlier."
+    "evidence": "2026-12-08 INT build g23b0855: upload_agent prompt \"Qa test prompt for PRD-22474.\\nSecond line with trailing newline.\\n\" came back in the upload reply and get_agent without the trailing newline; name, model, permission identical. Trim happens before the connector sees the prompt per earlier rounds (not reproducible in unit tests)."
   }
 ]
