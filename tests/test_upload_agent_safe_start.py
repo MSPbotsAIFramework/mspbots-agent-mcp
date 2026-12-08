@@ -6,6 +6,7 @@ A recording fake client stands in for the platform; nothing here touches the net
 import json
 
 import pytest
+from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
 from mspbots_agent_mcp.api_client import AgentError
@@ -21,7 +22,7 @@ CATALOG = [
 TRIGGER_CATALOG = [{"integration": "connectwise", "events": [{"value": "ticket.created", "label": "x"}]}]
 
 
-class FakeClient:
+class FakeClient(LinkMixin):
     def __init__(self, fail_on=None, config=None, agent=None):
         self.calls: list[tuple[str, str, object]] = []
         self.fail_on = fail_on or (lambda method, path, body: False)

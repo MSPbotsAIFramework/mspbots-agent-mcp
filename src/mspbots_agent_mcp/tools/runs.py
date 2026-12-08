@@ -8,15 +8,18 @@ agree with Agent Hub by construction. Nothing here writes: only GET calls are ma
 import asyncio
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
+from pydantic import Field
 
 from .._json import error_envelope
 from ..api_client import AgentClient, AgentError
+from ..final_reply_rule import append_to_doc
+from ..page_link import PAGE_LINK_SENTENCE
 from ._common import NO_TOKEN
-from ._run_text import STATUS_FILTERS, run_line, run_text, short
+from ._run_text import MAX_REPLY_CHARS, STATUS_FILTERS, run_line, run_text, short
 
 _DEFAULT_PAGE_SIZE = 10
 _MAX_PAGE_SIZE = 20
@@ -46,9 +49,19 @@ def _check_time(name: str, value: str | None) -> str | None:
     return None
 
 
+_GET_RUN_DOC = (
+    "One run as text: steps, final reply, approvals waiting, cost and error.\n"
+    f"The final reply comes in full, up to {MAX_REPLY_CHARS} characters per call; a longer reply ends with an\n"
+    "'output truncated' note naming the reply_offset to call again with. Take agent_id, run_id and\n"
+    "thread_id from list_runs. Secrets are shown masked. Read only. A run of another tenant answers not_found.\n"
+    + PAGE_LINK_SENTENCE
+)
+
+
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @append_to_doc(PAGE_LINK_SENTENCE)
     async def mspbotsagent_list_runs(
         agent_id: str | None = None,
         status: str | None = None,
@@ -62,7 +75,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Each line: status, start time, trigger kind (live, rehearsal, test), cost in credits,
         approvals waiting, plus the run and thread ids get_run needs. Filters: agent_id, status
         (running, success, failed, waiting_approval, stopped), since / until (ISO time). Paged:
-        page_size defaults to 10, max 20. Read only. "cost unavailable" means not known, not 0.
+        page_size 10, max 20. Read only. "cost unavailable" means not known, not 0.
         """
         client = client_factory()
         if client is None:
@@ -123,17 +136,14 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                          " Try another page, or narrow the time range with since / until.")
             return f"No runs found for {scope}{label}.{note}"
         lines = [f"Runs of {scope}{label}: {len(rows)} shown of {total}, page {listing.get('page', page or 1)}.{note}"]
-        lines += [run_line(i, r, d) for i, (r, d) in enumerate(zip(rows, details), 1)]
+        lines += [run_line(i, r, d, client.run_url(r.get("agentId"), r.get("runId"))) for i, (r, d) in enumerate(zip(rows, details), 1)]
         lines.append("Next: call get_run with agent_id, run_id and thread_id from a line above.")
         return "\n".join(lines)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
-    async def mspbotsagent_get_run(agent_id: str, run_id: str, thread_id: str) -> str:
-        """One run as text: its steps in order, approvals waiting, cost in credits, and the error
-        if it failed. Take agent_id, run_id and thread_id from list_runs. Secrets in step input,
-        output or approval arguments are shown masked. Read only: it cannot start, stop or decide
-        anything. A run of another tenant answers not_found.
-        """
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True), description=_GET_RUN_DOC)
+    async def mspbotsagent_get_run(
+        agent_id: str, run_id: str, thread_id: str, reply_offset: Annotated[int, Field(ge=0)] = 0
+    ) -> str:
         client = client_factory()
         if client is None:
             return NO_TOKEN
@@ -152,4 +162,4 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             detail = _data(detail)
         except AgentError as e:
             return e.to_envelope()
-        return run_text(run_id, agent_id, detail, pending)
+        return run_text(run_id, agent_id, detail, pending, reply_offset, client.run_url(agent_id, run_id))
