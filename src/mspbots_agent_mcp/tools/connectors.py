@@ -7,7 +7,8 @@ from pydantic import Field
 
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
-from ._common import NO_TOKEN
+from ..final_reply_rule import append_to_doc
+from ._common import CONNECTOR_TOOLS_DEFAULT_SENTENCE, NO_TOKEN
 
 # PRD-22706: appended to the platform's `connector-fixed` refusal with the MCP tools that apply.
 _FIXED_CONNECTOR_MCP_HINT = (
@@ -83,14 +84,16 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
     # ----- per-connector tool switches -----------------------------------
     #
-    # A connector's individual tools default to ON. The backend records only
-    # the exceptions (an "off" list per agent+connector), so a tool with no
-    # override reads enabled=true. Reading the switch state and flipping it
+    # Each tool of a connector has an on/off switch per agent. The default
+    # depends on how the connector was attached (CONNECTOR_TOOLS_DEFAULT_SENTENCE,
+    # PRD-22711): on at upload_agent, off when added later to an existing agent.
+    # Reading the switch state and flipping it
     # are the two tools below; the connector's `capabilityId` comes from
     # mspbotsagent_get_connectors' `id` (tenant-wide) or a
     # mspbotsagent_get_sop_data_sources entry's `id` (this agent's sources).
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
     async def mspbotsagent_list_connector_tools(
         agent_id: Annotated[str, Field(description="Agent whose switches to read.")],
         capability_id: Annotated[
@@ -112,13 +115,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             Field(description="One tool name: return only that tool, with its schema."),
         ] = None,
     ) -> str:
-        """Per-tool ON/OFF switch state for one connector, for THIS agent.
+        """Per-tool ON/OFF switch state of one connector for THIS agent.
 
-        Default reply is short: each tool's name and `enabled` (true = on; false =
-        this agent switched it off). Tools are on unless switched off. For a schema
-        pass tool=<name> (one tool) or include_schema=true (all, large). To flip a
-        switch use mspbotsagent_set_connector_tools. Empty list = connector not
-        connected or its tool list could not be read.
+        Short by default: each tool's name and `enabled`. For a schema pass
+        tool=<name> or include_schema=true (all, large). Flip switches with
+        mspbotsagent_set_connector_tools. Empty list = not connected or tools
+        unreadable.
         """
         client = client_factory()
         if client is None:
@@ -147,6 +149,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         return dump_json({"count": len(views), "tools": views})
 
     @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
     async def mspbotsagent_set_connector_tools(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         capability_id: Annotated[
@@ -172,13 +175,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             bool, Field(description="true = switch the listed tools on, false = off.")
         ],
     ) -> str:
-        """Turn a connector's tools on or off for one agent (single or batch).
+        """Turn a connector's tools on or off for one agent (one or a batch).
 
-        All tools are on by default; only exceptions are recorded. enabled=false
-        hides the listed tools from the agent; true restores them. Takes effect on
-        the agent's NEXT chat. For "all on/off" pass the whole batch in ONE call.
-        The "MSPbots Agent Platform" system connector is fixed: calls on it are
-        refused with an error; limit the agent via instructions or approvals.
+        enabled=false hides the tools, true restores them, from the agent's NEXT
+        chat. For all on/off send all names in ONE call. The "MSPbots
+        Agent Platform" system connector is fixed (calls refused): use
+        instructions or approvals.
         """
         client = client_factory()
         if client is None:
