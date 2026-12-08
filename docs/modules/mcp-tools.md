@@ -98,3 +98,15 @@ if it does not match, treat it as "not covered" and call that out in your report
 ## Not covered
 
 This file currently only covers the "add a new tool" path. Credential injection, the request-header contract of gateway mode, and container deployment have no accumulated fact entries yet.
+
+## get_run shows the final reply as its own section (PRD-22709)
+
+`tools/_run_text.py` (`final_reply`, `reply_block`, `MAX_REPLY_CHARS = 8000`): `get_run` prints the run's final reply in full with line breaks kept, taken from the run detail's `output.messages` (fallback: the last step's `output.text`, which the platform cuts at 4000). A longer reply ends with `output truncated at K characters of N` and the `reply_offset` to call again with. Step lines still cut their own text at 160 characters (`short`); the last step says `see Final reply below`.
+
+## Agent and run replies carry the /next/agent page link (PRD-22710)
+
+`api_client.py` (`AgentClient.agent_url`, `run_url`, `_AGENT_PAGE = "/next/agent"`): the link is built from the call's own host (`X-MSP-Host`) plus `_APP_PREFIX`, so INT gives an INT link; ids are URL-encoded. `get_agent`, `upload_agent` and applied `update_agent` replies add a top-level `url`; an `update_agent` change list ends with `Agent page: <link>`; `get_run` prints `Run page: <link>` under its header and each `list_runs` line ends with `link: <link>`. The run link form `<agent link>?run=<run id>` is an assumption (the /next/agent page code is not in this repo); change `run_url` only if INT shows another form. `page_link.py` holds the one description sentence (`PAGE_LINK_SENTENCE`) appended to those five tools. Error replies carry no link. Tests: `tests/test_page_link.py`.
+
+## PRD-22705 · list_connector_tools default reply is short
+
+`mspbotsagent_list_connector_tools` (`tools/connectors.py`) returns only `name`, `enabled`, `label`, `buildOnly` per tool by default; the platform's full `inputSchema` for ~30 tools made the reply too big and the client cut it. `include_schema=true` adds description / `inputSchema` / `readOnlyHint`; `tool=<name>` returns one tool with its schema, or a `not_found` envelope.
