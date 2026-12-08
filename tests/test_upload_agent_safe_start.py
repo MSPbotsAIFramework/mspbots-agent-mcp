@@ -117,7 +117,8 @@ async def test_upload_applies_connectors_and_triggers_in_order():
         ("PUT", "/api/agents/a1/connectors"),
         ("POST", "/api/tasks"),
     ]
-    assert writes(client)[1][2] == {"id": "cap-cw", "enabled": True}
+    # PRD-22711: the attach asks for the new connector's tools on.
+    assert writes(client)[1][2] == {"id": "cap-cw", "enabled": True, "initialTools": "on"}
     assert out["active"] is False and "partial" not in out
     assert [c["id"] for c in out["connectors"]] == ["cap-cw"]
     assert out["triggers"][0]["name"] == "Weekly" and out["triggers"][0]["status"] == "draft"
@@ -211,3 +212,12 @@ async def test_upload_refuses_undeclared_active_argument():
     with pytest.raises(Exception, match="active"):
         await mcp.call_tool("mspbotsagent_upload_agent", {"name": "n", "model": "m", "active": True})
     assert writes(client) == []
+
+
+@pytest.mark.asyncio
+async def test_prd22711_upload_attach_asks_for_tools_on():
+    """PRD-22711 AC1: every connector attach of upload_agent carries initialTools "on"."""
+    client = FakeClient()
+    await call(client, "mspbotsagent_upload_agent", {"name": "n", "model": "m", "connectors": ["connectwise"]})
+    puts = [body for m, p, body in writes(client) if m == "PUT" and p.endswith("/connectors")]
+    assert puts and all(b.get("initialTools") == "on" and b.get("enabled") is True for b in puts)

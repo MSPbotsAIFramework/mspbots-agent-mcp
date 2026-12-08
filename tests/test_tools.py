@@ -542,3 +542,25 @@ async def test_update_agent_has_no_active_parameter():
     assert _update_agent_problem({"toolCallLimit": 30, "allowReply": True}, None) is None
     assert _update_agent_problem(None, [{"ref": "s", "enabled": False}]) is None
     assert _update_agent_problem(None, [{"ref": "s"}])
+
+
+@pytest.mark.asyncio
+async def test_prd22711_one_connector_default_sentence_in_three_descriptions_and_readme():
+    """PRD-22711 AC6: upload_agent, list_connector_tools and set_connector_tools state the same
+    default, the README says it word for word, and the old "records only the exceptions" is gone."""
+    from pathlib import Path
+
+    from mspbots_agent_mcp.tools._common import CONNECTOR_TOOLS_DEFAULT_SENTENCE
+
+    tools = {t.name: t for t in await create_mcp_server(Settings()).list_tools()}
+    for name in (
+        "mspbotsagent_upload_agent",
+        "mspbotsagent_list_connector_tools",
+        "mspbotsagent_set_connector_tools",
+    ):
+        description = tools[name].description or ""
+        assert CONNECTOR_TOOLS_DEFAULT_SENTENCE in description, name
+        assert "only exceptions are recorded" not in description, name
+    readme = " ".join((Path(__file__).resolve().parents[1] / "README.md").read_text().split())
+    assert CONNECTOR_TOOLS_DEFAULT_SENTENCE in readme
+    assert "records only the exceptions" not in readme

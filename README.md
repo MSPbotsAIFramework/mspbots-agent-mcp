@@ -128,10 +128,10 @@ returns the same inventory regardless of which agent is being configured. For
 the connectors a *specific* agent is declared to use, see
 [`mspbotsagent_get_sop_data_sources`](#agent-sop-author) instead.
 
-The two switch tools operate on **individual tools within a connector**. A
-connector's tools all default to **on**; the backend records only the
-exceptions (an opt-out list per agent + connector), so a tool with no override
-reads `enabled: true`. `capability_id` is the connector `id` returned by
+The two switch tools operate on **individual tools within a connector**.
+A connector attached by mspbotsagent_upload_agent starts with all tools on
+(tools it declares default-off excepted); one added later to an existing agent
+starts all off. History logs only real changes. `capability_id` is the connector `id` returned by
 `mspbotsagent_get_connectors` (or by a `mspbotsagent_get_sop_data_sources`
 entry). `mspbotsagent_list_connector_tools` returns the same tool names as
 `mspbotsagent_get_sop_data_sources`, adding each tool's `enabled` flag. By
