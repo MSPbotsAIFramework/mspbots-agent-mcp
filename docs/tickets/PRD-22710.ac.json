@@ -121,7 +121,7 @@
     "data": "none (unit test)",
     "data_ready": true,
     "result": "pass",
-    "evidence": "uv run pytest -q: 250 passed, 8 skipped (2026-12-08, worktree dev06); tests/test_page_link.py::test_links_use_the_calls_own_host_and_encode_ids green",
+    "evidence": "uv run pytest -q: 256 passed, 8 skipped (2026-12-08, worktree dev06); tests/test_page_link.py::test_links_use_the_calls_own_host_and_encode_ids green",
     "tests": [
       "tests/test_page_link.py::test_links_use_the_calls_own_host_and_encode_ids"
     ],
@@ -141,7 +141,7 @@
     "data": "none (unit test)",
     "data_ready": true,
     "result": "pass",
-    "evidence": "uv run pytest -q: 250 passed, 8 skipped (2026-12-08, worktree dev06); tests/test_page_link.py::test_error_reply_has_no_link, tests/test_agents.py::test_get_agent_projects_full_definition, tests/test_update_agent.py::test_switched_off_agent_is_written_in_the_one_call green",
+    "evidence": "uv run pytest -q: 256 passed, 8 skipped (2026-12-08, worktree dev06); tests/test_page_link.py::test_error_reply_has_no_link, tests/test_agents.py::test_get_agent_projects_full_definition, tests/test_update_agent.py::test_switched_off_agent_is_written_in_the_one_call green",
     "tests": [
       "tests/test_page_link.py::test_error_reply_has_no_link",
       "tests/test_agents.py::test_get_agent_projects_full_definition",
