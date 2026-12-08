@@ -179,15 +179,8 @@ belongs to one `agentId`.
 | `mspbotsagent_teams_channel_send` | Post to a Teams channel through the safety gate: needs the agent's channel-send switch on, the channel on its list, the channel in the client's Microsoft 365 tenant, and under 20 posts/hour/channel; every attempt is logged | same as preview |
 | `mspbotsagent_delete_trigger` | Delete a trigger (cannot be undone) | `task_id` (required) |
 | `mspbotsagent_get_trigger_catalog` | List the integration + events combinations that are valid for event triggers | none |
-| `mspbotsagent_run_trigger` 🚫 | Run one trigger manually, right now (for testing or a catch-up run) — **currently not exposed** | `task_id` (required) |
+| `mspbotsagent_run_trigger` | Start one run on an agent switched on by a person; enables only a paused manual trigger | `task_id` (required) |
 
-> 🚫 **`mspbotsagent_run_trigger` is currently not exposed.** Its `@mcp.tool`
-> decorator is commented out in `src/mspbots_agent_mcp/tools/triggers.py`, so it
-> no longer appears in `tools/list` and cannot be called by external clients. The
-> implementation stays in that file; re-enable by uncommenting the decorator
-> (and the matching entry in `tests/test_tools.py`). The row above describes it
-> as implemented; the other four trigger tools are unaffected.
->
 > Creating via `upsert` requires `agent_id`/`name`/`prompt`/`type`; `recurring` also
 > requires `schedule` (cron, 1h minimum interval), and `event` requires
 > `trigger_integration` + `trigger_events`, whose combination must appear in the
