@@ -65,7 +65,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_get_usage_overview` | Read the workspace usage report: spend, runs, agents and a per-agent breakdown. |
 | `mspbotsagent_list_agents` | List the agents of your workspace. |
 | `mspbotsagent_list_connections` | List the apps your workspace has connected. |
-| `mspbotsagent_list_connector_tools` | Read the on and off switch of each tool of one connector for one agent. |
+| `mspbotsagent_list_connector_tools` | Read the on and off switch of each tool of one connector for one agent. The reply is short; ask for one tool's schema by name. |
 | `mspbotsagent_list_runs` | List recent runs of one agent or of the whole workspace, newest first. |
 | `mspbotsagent_list_skills` | List the skills available to agents in your workspace. |
 | `mspbotsagent_list_sops` | List the SOPs, the procedures your agents follow. |
