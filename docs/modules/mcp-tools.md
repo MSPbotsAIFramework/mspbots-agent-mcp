@@ -102,3 +102,7 @@ This file currently only covers the "add a new tool" path. Credential injection,
 ## get_run shows the final reply as its own section (PRD-22709)
 
 `tools/_run_text.py` (`final_reply`, `reply_block`, `MAX_REPLY_CHARS = 8000`): `get_run` prints the run's final reply in full with line breaks kept, taken from the run detail's `output.messages` (fallback: the last step's `output.text`, which the platform cuts at 4000). A longer reply ends with `output truncated at K characters of N` and the `reply_offset` to call again with. Step lines still cut their own text at 160 characters (`short`); the last step says `see Final reply below`.
+
+## PRD-22705 · list_connector_tools default reply is short
+
+`mspbotsagent_list_connector_tools` (`tools/connectors.py`) returns only `name`, `enabled`, `label`, `buildOnly` per tool by default; the platform's full `inputSchema` for ~30 tools made the reply too big and the client cut it. `include_schema=true` adds description / `inputSchema` / `readOnlyHint`; `tool=<name>` returns one tool with its schema, or a `not_found` envelope.
