@@ -9,6 +9,13 @@ from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
 from ._common import NO_TOKEN
 
+# PRD-22706: appended to the platform's `connector-fixed` refusal with the MCP tools that apply.
+_FIXED_CONNECTOR_MCP_HINT = (
+    " Through this MCP: describe the limit in the agent's instructions "
+    "(mspbotsagent_set_sop_purpose / mspbotsagent_set_sop_procedure) or add an "
+    "approval rule (mspbotsagent_upsert_agent_approval)."
+)
+
 
 # PRD-22705: the platform returns every tool with its full JSON Schema; a connector
 # with ~30 tools makes that reply too big for the client, which cuts it off.
@@ -167,12 +174,11 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     ) -> str:
         """Turn a connector's tools on or off for one agent (single or batch).
 
-        Every tool is on by default; only exceptions are recorded. enabled=false
-        switches the listed tools off — the agent can't see or call them;
-        enabled=true switches them back on. Only the names you pass change, and take
-        effect on the agent's NEXT chat — no restart wait, no new thread needed.
-        For "all on/off" pass the whole batch in ONE call (names from
-        mspbotsagent_list_connector_tools). pending=true = saved but not yet synced.
+        All tools are on by default; only exceptions are recorded. enabled=false
+        hides the listed tools from the agent; true restores them. Takes effect on
+        the agent's NEXT chat. For "all on/off" pass the whole batch in ONE call.
+        The "MSPbots Agent Platform" system connector is fixed: calls on it are
+        refused with an error; limit the agent via instructions or approvals.
         """
         client = client_factory()
         if client is None:
@@ -196,7 +202,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         # (agent not found, empty tools) rather than an HTTP error, so those
         # never reach AgentError above — surface them explicitly.
         if isinstance(result, dict) and result.get("success") is False:
-            return error_envelope(
-                "invalid_argument", result.get("error") or "Update failed", False
-            )
+            message = result.get("error") or "Update failed"
+            if result.get("code") == "connector-fixed":
+                # PRD-22706: the platform's own connection can't be switched per tool.
+                message += _FIXED_CONNECTOR_MCP_HINT
+            return error_envelope("invalid_argument", message, False)
         return dump_json((result or {}).get("data") or result)

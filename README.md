@@ -143,7 +143,10 @@ all of them (large).
 `enabled: false` switches them off (the agent can no longer see or call them),
 `enabled: true` switches them back on. A change takes effect on the agent's
 **next chat** — there is no ~30s restart to wait out and no need to start a new
-thread. For "all on / all off", read the current names first and pass the whole
+thread. The "MSPbots Agent Platform" system connector is fixed: its tools
+cannot be switched per agent, and a call on it is refused with an error
+(never reported as success); limit an agent through its instructions or an
+approval rule instead. For "all on / all off", read the current names first and pass the whole
 batch in **one** call (`restartRequired` in the response is always `true`, but
 the agent picks the change up on its next chat regardless; `pending: true`
 means the switch was saved but not yet synced to the agent's config).
