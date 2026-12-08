@@ -17,6 +17,18 @@ _FIXED_CONNECTOR_MCP_HINT = (
 )
 
 
+# PRD-22705: the platform returns every tool with its full JSON Schema; a connector
+# with ~30 tools makes that reply too big for the client, which cuts it off.
+# The default reply keeps only what a switch needs; schemas are opt-in.
+_BRIEF_KEYS = ("name", "enabled", "label", "buildOnly")
+_SCHEMA_KEYS = ("description", "inputSchema", "readOnlyHint")
+
+
+def _tool_view(tool: dict, with_schema: bool) -> dict:
+    keys = _BRIEF_KEYS + _SCHEMA_KEYS if with_schema else _BRIEF_KEYS
+    return {k: tool[k] for k in keys if k in tool}
+
+
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
@@ -91,15 +103,22 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 )
             ),
         ],
+        include_schema: Annotated[
+            bool,
+            Field(description="true = add description and inputSchema to every tool (large)."),
+        ] = False,
+        tool: Annotated[
+            str | None,
+            Field(description="One tool name: return only that tool, with its schema."),
+        ] = None,
     ) -> str:
         """Per-tool ON/OFF switch state for one connector, for THIS agent.
 
-        The tool names also come from mspbotsagent_get_sop_data_sources; what this
-        adds is each tool's `enabled` flag. enabled=true = on (the agent can call
-        it); false = this agent switched it off and can neither see nor call it.
-        Every tool is on by default, so one with no override reads enabled=true. To
-        flip a switch use mspbotsagent_set_connector_tools. Empty list = connector
-        not connected or its tool list could not be read.
+        Default reply is short: each tool's name and `enabled` (true = on; false =
+        this agent switched it off). Tools are on unless switched off. For a schema
+        pass tool=<name> (one tool) or include_schema=true (all, large). To flip a
+        switch use mspbotsagent_set_connector_tools. Empty list = connector not
+        connected or its tool list could not be read.
         """
         client = client_factory()
         if client is None:
@@ -115,7 +134,17 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
         tools = ((result or {}).get("data") or {}).get("tools", []) or []
-        return dump_json({"count": len(tools), "tools": tools})
+        if tool:
+            tools = [t for t in tools if t.get("name") == tool]
+            if not tools:
+                return error_envelope(
+                    "not_found",
+                    f"tool {tool!r} is not in this connector's tool list; "
+                    "call without `tool` to list names",
+                    False,
+                )
+        views = [_tool_view(t, include_schema or bool(tool)) for t in tools]
+        return dump_json({"count": len(views), "tools": views})
 
     @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
     async def mspbotsagent_set_connector_tools(
