@@ -1,179 +1,188 @@
 [
- {
-  "id": "TC-LCT-001",
-  "ac": "AC1",
-  "dw": "DW1",
-  "type": "manual",
-  "text": "Given an own VM-TEST agent with the HaloPSA connector (31 tools), When mspbotsagent_list_connector_tools is called through the ontology app MCP with only agent_id and capability_id, Then all tools come back with name and enabled, the reply is not cut, and it has no inputSchema.",
-  "precond": "INT tenant 2q, Claude through the ontology app MCP (connector 'MSPbots Agent Platform'), signed in as a person; own agent 'VM-TEST list_connector_tools 1' with the HaloPSA connector (a79030ad-e6d4-427b-bfdd-f4ce1cb4bddd) created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "Create 'VM-TEST list_connector_tools 1' and add the HaloPSA connector; switch off two of its tools with set_connector_tools.",
-   "Call mspbotsagent_list_connector_tools with agent_id and capability_id only, through ontology_connector_call.",
-   "Count the tools and check the two switched-off ones."
-  ],
-  "expect": "The reply is complete JSON ending with the last tool, has 31 entries (or the connector's real count, written in the evidence), each with name and enabled; the two switched-off tools read enabled false; no inputSchema anywhere.",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent with the HaloPSA connector created by the case",
-  "data_ready": true,
-  "result": "untested"
- },
- {
-  "id": "TC-LCT-002",
-  "ac": "AC1",
-  "dw": "DW1",
-  "type": "auto",
-  "text": "Given 31 tools whose schemas are 3000 characters each, When the tool runs with the two required arguments, Then the reply has 31 entries each with name and enabled, no inputSchema or description, and is shorter than 8000 characters.",
-  "precond": "pytest, fake client.",
-  "steps": [
-   "Fake client returns 31 tools with 3000-character inputSchema and a description.",
-   "Call the tool with agent_id and capability_id."
-  ],
-  "expect": "31 entries; every entry has name and enabled; 'inputSchema' and 'description' are absent; len(reply) < 8000.",
-  "priority": "P1",
-  "data": "pure inputs",
-  "data_ready": true,
-  "result": "untested",
-  "tests": [
-   "tests/test_connector_tools.py::test_default_reply_is_short_for_31_tools"
-  ]
- },
- {
-  "id": "TC-LCT-003",
-  "ac": "AC3",
-  "dw": "DW1",
-  "type": "auto",
-  "text": "Given tools where some are off and label or buildOnly are present on some, Then enabled matches the platform, order and count are unchanged, and label and buildOnly appear only where the platform gave them.",
-  "precond": "pytest, fake client.",
-  "steps": [
-   "Fake client returns 5 tools: two off, one with label, one with buildOnly true.",
-   "Call the tool."
-  ],
-  "expect": "Order equals the platform's; enabled false for the two off tools; label only on the one that had it; buildOnly only on its tool; count 5.",
-  "priority": "P1",
-  "data": "pure inputs",
-  "data_ready": true,
-  "result": "untested",
-  "tests": [
-   "tests/test_connector_tools.py::test_switch_state_order_and_optional_keys_kept"
-  ]
- },
- {
-  "id": "TC-LCT-004",
-  "ac": "AC2",
-  "dw": "DW2",
-  "type": "manual",
-  "text": "Given the same agent, When called with tool set to one tool name, Then the reply holds that tool with description and inputSchema; When called with include_schema true, Then every tool carries its schema.",
-  "precond": "INT tenant 2q, Claude through the ontology app MCP (connector 'MSPbots Agent Platform'), signed in as a person; own agent 'VM-TEST list_connector_tools 1' with the HaloPSA connector (a79030ad-e6d4-427b-bfdd-f4ce1cb4bddd) created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "Call mspbotsagent_list_connector_tools with tool set to one name from TC-LCT-001.",
-   "Call it again with include_schema true."
-  ],
-  "expect": "First call: count 1, that tool with description and inputSchema. Second call: every listed tool has inputSchema (a reply cut by the client is recorded as such, the per-tool call is the supported way).",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent with the HaloPSA connector created by the case",
-  "data_ready": true,
-  "result": "untested"
- },
- {
-  "id": "TC-LCT-005",
-  "ac": "AC2",
-  "dw": "DW2",
-  "type": "auto",
-  "text": "Given 31 tools, When include_schema is true, Then each entry has description, inputSchema and readOnlyHint when the platform gave them.",
-  "precond": "pytest, fake client.",
-  "steps": [
-   "Fake client returns 31 tools with all fields.",
-   "Call the tool with include_schema true."
-  ],
-  "expect": "31 entries, each with name, enabled, description, inputSchema, readOnlyHint.",
-  "priority": "P1",
-  "data": "pure inputs",
-  "data_ready": true,
-  "result": "untested",
-  "tests": [
-   "tests/test_connector_tools.py::test_include_schema_adds_schema_keys"
-  ]
- },
- {
-  "id": "TC-LCT-006",
-  "ac": "AC2",
-  "dw": "DW2",
-  "type": "auto",
-  "text": "Given tool names one of the tools, Then count is 1 and the entry has its description and inputSchema.",
-  "precond": "pytest, fake client.",
-  "steps": [
-   "Fake client returns 31 tools.",
-   "Call the tool with tool set to the 7th tool's name."
-  ],
-  "expect": "count 1; the entry is that tool; description and inputSchema present.",
-  "priority": "P1",
-  "data": "pure inputs",
-  "data_ready": true,
-  "result": "untested",
-  "tests": [
-   "tests/test_connector_tools.py::test_tool_filter_returns_one_tool_with_schema"
-  ]
- },
- {
-  "id": "TC-LCT-007",
-  "ac": "AC4",
-  "dw": "DW2",
-  "type": "auto",
-  "text": "Given tool names a tool that is not in the list, Then the answer is a not_found error that names it and is not retryable.",
-  "precond": "pytest, fake client.",
-  "steps": [
-   "Fake client returns 3 tools.",
-   "Call the tool with tool='nope'."
-  ],
-  "expect": "Error envelope with code not_found, message contains 'nope', retryable false.",
-  "priority": "P2",
-  "data": "pure inputs",
-  "data_ready": true,
-  "result": "untested",
-  "tests": [
-   "tests/test_connector_tools.py::test_unknown_tool_is_not_found"
-  ]
- },
- {
-  "id": "TC-LCT-008",
-  "ac": "AC6",
-  "dw": "DW1",
-  "type": "auto",
-  "text": "Given an empty tool list, a missing agent_id or capability_id, no token, and an upstream error, Then each answers as before.",
-  "precond": "pytest, fake client.",
-  "steps": [
-   "Fake client returns an empty list; call.",
-   "Call with empty agent_id; with empty capability_id.",
-   "Client factory returns None; call.",
-   "Fake client raises AgentError; call."
-  ],
-  "expect": "count 0 with an empty tools list; invalid_argument for the missing ids; the no-token notice; the upstream error envelope.",
-  "priority": "P2",
-  "data": "pure inputs",
-  "data_ready": true,
-  "result": "untested",
-  "tests": [
-   "tests/test_connector_tools.py::test_empty_missing_args_no_token_upstream_unchanged"
-  ]
- },
- {
-  "id": "TC-LCT-009",
-  "ac": "AC5",
-  "dw": "DW2",
-  "type": "auto",
-  "text": "When the tools are registered, Then the list_connector_tools description mentions include_schema and tool, is at most 500 characters, and the only required parameters are agent_id and capability_id.",
-  "precond": "pytest, fake client.",
-  "steps": [
-   "Register the connectors tools.",
-   "Read the tool description and input schema."
-  ],
-  "expect": "'include_schema' and 'tool' in the description; len <= 500; required == {agent_id, capability_id}.",
-  "priority": "P2",
-  "data": "pure inputs",
-  "data_ready": true,
-  "result": "untested",
-  "tests": [
-   "tests/test_connector_tools.py::test_description_mentions_options_and_required_params"
-  ]
- }
+  {
+    "id": "TC-LCT-001",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "Given an own VM-TEST agent with the HaloPSA connector (31 tools), When mspbotsagent_list_connector_tools is called through the ontology app MCP with only agent_id and capability_id, Then all tools come back with name and enabled, the reply is not cut, and it has no inputSchema.",
+    "precond": "INT tenant 2q, Claude through the ontology app MCP (connector 'MSPbots Agent Platform'), signed in as a person; own agent 'VM-TEST list_connector_tools 1' with the HaloPSA connector (a79030ad-e6d4-427b-bfdd-f4ce1cb4bddd) created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "Create 'VM-TEST list_connector_tools 1' and add the HaloPSA connector; switch off two of its tools with set_connector_tools.",
+      "Call mspbotsagent_list_connector_tools with agent_id and capability_id only, through ontology_connector_call.",
+      "Count the tools and check the two switched-off ones."
+    ],
+    "expect": "The reply is complete JSON ending with the last tool, has 31 entries (or the connector's real count, written in the evidence), each with name and enabled; the two switched-off tools read enabled false; no inputSchema anywhere.",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent with the HaloPSA connector created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "reason": "Needs the INT build through the ontology app MCP; vendor MCP tickets are published to INT by the review leg. Pending INT verification."
+  },
+  {
+    "id": "TC-LCT-002",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given 31 tools whose schemas are 3000 characters each, When the tool runs with the two required arguments, Then the reply has 31 entries each with name and enabled, no inputSchema or description, and is shorter than 8000 characters.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake client returns 31 tools with 3000-character inputSchema and a description.",
+      "Call the tool with agent_id and capability_id."
+    ],
+    "expect": "31 entries; every entry has name and enabled; 'inputSchema' and 'description' are absent; len(reply) < 8000.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_connector_tools.py::test_default_is_short_and_complete"
+    ],
+    "evidence": "uv run pytest -q: 249 passed, 8 skipped (dev05, 2026-12-08)"
+  },
+  {
+    "id": "TC-LCT-003",
+    "ac": "AC3",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given tools where some are off and label or buildOnly are present on some, Then enabled matches the platform, order and count are unchanged, and label and buildOnly appear only where the platform gave them.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake client returns 5 tools: two off, one with label, one with buildOnly true.",
+      "Call the tool."
+    ],
+    "expect": "Order equals the platform's; enabled false for the two off tools; label only on the one that had it; buildOnly only on its tool; count 5.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_connector_tools.py::test_default_is_short_and_complete"
+    ],
+    "evidence": "uv run pytest -q: 249 passed, 8 skipped (dev05, 2026-12-08)"
+  },
+  {
+    "id": "TC-LCT-004",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "manual",
+    "text": "Given the same agent, When called with tool set to one tool name, Then the reply holds that tool with description and inputSchema; When called with include_schema true, Then every tool carries its schema.",
+    "precond": "INT tenant 2q, Claude through the ontology app MCP (connector 'MSPbots Agent Platform'), signed in as a person; own agent 'VM-TEST list_connector_tools 1' with the HaloPSA connector (a79030ad-e6d4-427b-bfdd-f4ce1cb4bddd) created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "Call mspbotsagent_list_connector_tools with tool set to one name from TC-LCT-001.",
+      "Call it again with include_schema true."
+    ],
+    "expect": "First call: count 1, that tool with description and inputSchema. Second call: every listed tool has inputSchema (a reply cut by the client is recorded as such, the per-tool call is the supported way).",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent with the HaloPSA connector created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "reason": "Needs the INT build through the ontology app MCP; vendor MCP tickets are published to INT by the review leg. Pending INT verification."
+  },
+  {
+    "id": "TC-LCT-005",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given 31 tools, When include_schema is true, Then each entry has description, inputSchema and readOnlyHint when the platform gave them.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake client returns 31 tools with all fields.",
+      "Call the tool with include_schema true."
+    ],
+    "expect": "31 entries, each with name, enabled, description, inputSchema, readOnlyHint.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_connector_tools.py::test_include_schema"
+    ],
+    "evidence": "uv run pytest -q: 249 passed, 8 skipped (dev05, 2026-12-08)"
+  },
+  {
+    "id": "TC-LCT-006",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given tool names one of the tools, Then count is 1 and the entry has its description and inputSchema.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake client returns 31 tools.",
+      "Call the tool with tool set to the 7th tool's name."
+    ],
+    "expect": "count 1; the entry is that tool; description and inputSchema present.",
+    "priority": "P1",
+    "data": "pure inputs",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_connector_tools.py::test_single_tool"
+    ],
+    "evidence": "uv run pytest -q: 249 passed, 8 skipped (dev05, 2026-12-08)"
+  },
+  {
+    "id": "TC-LCT-007",
+    "ac": "AC4",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given tool names a tool that is not in the list, Then the answer is a not_found error that names it and is not retryable.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake client returns 3 tools.",
+      "Call the tool with tool='nope'."
+    ],
+    "expect": "Error envelope with code not_found, message contains 'nope', retryable false.",
+    "priority": "P2",
+    "data": "pure inputs",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_connector_tools.py::test_unknown_tool"
+    ],
+    "evidence": "uv run pytest -q: 249 passed, 8 skipped (dev05, 2026-12-08)"
+  },
+  {
+    "id": "TC-LCT-008",
+    "ac": "AC6",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given an empty tool list, a missing agent_id or capability_id, no token, and an upstream error, Then each answers as before.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Fake client returns an empty list; call.",
+      "Call with empty agent_id; with empty capability_id.",
+      "Client factory returns None; call.",
+      "Fake client raises AgentError; call."
+    ],
+    "expect": "count 0 with an empty tools list; invalid_argument for the missing ids; the no-token notice; the upstream error envelope.",
+    "priority": "P2",
+    "data": "pure inputs",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_connector_tools.py::test_unchanged_paths"
+    ],
+    "evidence": "uv run pytest -q: 249 passed, 8 skipped (dev05, 2026-12-08)"
+  },
+  {
+    "id": "TC-LCT-009",
+    "ac": "AC5",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "When the tools are registered, Then the list_connector_tools description mentions include_schema and tool, is at most 500 characters, and the only required parameters are agent_id and capability_id.",
+    "precond": "pytest, fake client.",
+    "steps": [
+      "Register the connectors tools.",
+      "Read the tool description and input schema."
+    ],
+    "expect": "'include_schema' and 'tool' in the description; len <= 500; required == {agent_id, capability_id}.",
+    "priority": "P2",
+    "data": "pure inputs",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_connector_tools.py::test_description_budget"
+    ],
+    "evidence": "uv run pytest -q: 249 passed, 8 skipped (dev05, 2026-12-08)"
+  }
 ]
