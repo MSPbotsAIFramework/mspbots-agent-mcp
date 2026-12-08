@@ -119,7 +119,7 @@ tool argument.
 | Tool | What it does | Parameters |
 |---|---|---|
 | `mspbotsagent_get_connectors` | List every connector on the current tenant, returning each one's name, whether it is installed, and its connection status | none |
-| `mspbotsagent_list_connector_tools` | List one connector's tools **with their per-agent on/off switch state** (`enabled`) | `agent_id`, `capability_id` |
+| `mspbotsagent_list_connector_tools` | List one connector's tools **with their per-agent on/off switch state** (`enabled`); short by default, schemas on request | `agent_id`, `capability_id`, optional `include_schema`, `tool` |
 | `mspbotsagent_set_connector_tools` | Switch a connector's tools on/off for one agent (single or batch) | `agent_id`, `capability_id`, `tools[]`, `enabled` |
 | `mspbotsagent_list_connections` | List the tenant's installed apps with the key an agent package uses (`package_name`), connection health and each app's tool names; read-only, no credentials or URLs | `connector` (optional filter) |
 
@@ -134,7 +134,11 @@ exceptions (an opt-out list per agent + connector), so a tool with no override
 reads `enabled: true`. `capability_id` is the connector `id` returned by
 `mspbotsagent_get_connectors` (or by a `mspbotsagent_get_sop_data_sources`
 entry). `mspbotsagent_list_connector_tools` returns the same tool names as
-`mspbotsagent_get_sop_data_sources`, adding each tool's `enabled` flag.
+`mspbotsagent_get_sop_data_sources`, adding each tool's `enabled` flag. By
+default it returns only `name` and `enabled` (plus `label` / `buildOnly` when
+present) so a connector with ~30 tools is not cut off; pass `tool=<name>` for
+one tool with its description and `inputSchema`, or `include_schema=true` for
+all of them (large).
 `mspbotsagent_set_connector_tools` affects only the tool names you pass;
 `enabled: false` switches them off (the agent can no longer see or call them),
 `enabled: true` switches them back on. A change takes effect on the agent's

@@ -106,3 +106,7 @@ This file currently only covers the "add a new tool" path. Credential injection,
 ## Agent and run replies carry the /next/agent page link (PRD-22710)
 
 `api_client.py` (`AgentClient.agent_url`, `run_url`, `_AGENT_PAGE = "/next/agent"`): the link is built from the call's own host (`X-MSP-Host`) plus `_APP_PREFIX`, so INT gives an INT link; ids are URL-encoded. `get_agent`, `upload_agent` and applied `update_agent` replies add a top-level `url`; an `update_agent` change list ends with `Agent page: <link>`; `get_run` prints `Run page: <link>` under its header and each `list_runs` line ends with `link: <link>`. The run link form `<agent link>?run=<run id>` is an assumption (the /next/agent page code is not in this repo); change `run_url` only if INT shows another form. `page_link.py` holds the one description sentence (`PAGE_LINK_SENTENCE`) appended to those five tools. Error replies carry no link. Tests: `tests/test_page_link.py`.
+
+## PRD-22705 · list_connector_tools default reply is short
+
+`mspbotsagent_list_connector_tools` (`tools/connectors.py`) returns only `name`, `enabled`, `label`, `buildOnly` per tool by default; the platform's full `inputSchema` for ~30 tools made the reply too big and the client cut it. `include_schema=true` adds description / `inputSchema` / `readOnlyHint`; `tool=<name>` returns one tool with its schema, or a `not_found` envelope.
