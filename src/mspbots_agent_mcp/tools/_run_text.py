@@ -13,6 +13,7 @@ from typing import Any
 MASK = "***"
 MAX_STEPS = 40
 MAX_VALUE_CHARS = 300
+MAX_REPLY_CHARS = 8000  # PRD-22709: size of one Final reply part in get_run; reply_offset reads the rest
 
 # Keys whose value is a secret whatever it looks like (compared lower-cased, "-" and "_" ignored).
 _SECRET_KEYS = {
@@ -124,7 +125,7 @@ def run_line(n: int, row: dict, detail: dict | None) -> str:
     )
 
 
-def step_line(n: int, step: dict) -> str:
+def step_line(n: int, step: dict, reply_shown: bool = False) -> str:
     tools = [str(t) for t in (step.get("tools") or [])]
     paused = [str(p.get("action")) for p in (step.get("paused") or []) if isinstance(p, dict) and p.get("action")]
     what = ", ".join(tools) or (f"asked to approve {', '.join(paused)}" if paused else "agent turn")
@@ -136,16 +137,90 @@ def step_line(n: int, step: dict) -> str:
         text = out
     line = f"{n}. {short(what, 120)} - {status_label(step.get('status'))}"
     if text:
-        line += f": {short(text, 160)}"
+        line += ": see Final reply below" if reply_shown else f": {short(text, 160)}"
     return line
 
 
-def steps_block(steps: Any) -> list[str]:
+def steps_block(steps: Any, reply_shown: bool = False) -> list[str]:
     if not isinstance(steps, list) or not steps:
         return ["Steps: none recorded"]
-    lines = ["Steps:"] + [step_line(i, s) for i, s in enumerate(steps[:MAX_STEPS], 1) if isinstance(s, dict)]
+    shown = [s for s in steps[:MAX_STEPS] if isinstance(s, dict)]
+    lines = ["Steps:"] + [
+        # PRD-22709: the last step of the run is the one whose text is the final reply
+        step_line(i, s, reply_shown and len(steps) <= MAX_STEPS and i == len(shown))
+        for i, s in enumerate(shown, 1)
+    ]
     if len(steps) > MAX_STEPS:
         lines.append(f"... truncated, {len(steps) - MAX_STEPS} more steps")
+    return lines
+
+
+def _message_text(content: Any) -> str:
+    """A platform message's content is a string or a list of `{type: "text", text}` blocks."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            b if isinstance(b, str) else str(b.get("text") or "")
+            for b in content
+            if isinstance(b, str) or (isinstance(b, dict) and b.get("type", "text") == "text")
+        )
+    return ""
+
+
+def _kind(msg: dict) -> str:
+    return str(msg.get("type") or msg.get("role") or "").lower()
+
+
+def final_reply(detail: dict) -> tuple[str, str | None]:
+    """The run's final reply (PRD-22709) and a note when only the platform's cut copy exists.
+
+    Preferred: the non-tool messages after the last human message of `output.messages` (no size cap
+    on the platform side). Fallback: the last step's `output.text`, which the platform cuts at 4000
+    characters and flags with `truncated`."""
+    out = detail.get("output")
+    messages = [m for m in (out.get("messages") if isinstance(out, dict) else None) or [] if isinstance(m, dict)]
+    last_human = max((i for i, m in enumerate(messages) if _kind(m) in ("human", "user")), default=-1)
+    parts = [
+        t for m in messages[last_human + 1:]
+        if _kind(m) not in ("tool", "human", "user") and (t := _message_text(m.get("content")).strip())
+    ]
+    if parts:
+        return "\n\n".join(parts), None
+    steps = [s for s in (detail.get("steps") or []) if isinstance(s, dict)]
+    step_out = steps[-1].get("output") if steps else None
+    if isinstance(step_out, dict) and step_out.get("text"):
+        note = (
+            "output truncated by the platform at 4000 characters; open the run in Agent Hub to read the rest."
+            if step_out.get("truncated") else None
+        )
+        return str(step_out["text"]), note
+    return "", None
+
+
+def reply_block(text: str, platform_note: str | None = None, offset: int = 0) -> list[str]:
+    """The Final reply section. Masks the whole text first (a secret cannot straddle a cut), keeps
+    line breaks, and returns at most MAX_REPLY_CHARS characters starting at `offset`."""
+    if not text:
+        return []
+    text = mask_text(text)
+    total = len(text)
+    if offset >= total:
+        return [f"Final reply: nothing after character {offset} (reply has {total} characters)."]
+    end = min(offset + MAX_REPLY_CHARS, total)
+    if end < total:
+        # prefer a line break in the last 20% of the window so a table row is not split
+        nl = text.rfind("\n", offset + MAX_REPLY_CHARS * 4 // 5, end)
+        end = nl + 1 if nl > 0 else end
+    span = "" if offset == 0 and end == total else f", showing {offset}-{end}"
+    lines = [f"Final reply ({total} characters{span}):", text[offset:end].rstrip("\n")]
+    if end < total:
+        lines.append(
+            f"output truncated at {end} characters of {total}. "
+            f"Call get_run again with reply_offset={end} to read the next part."
+        )
+    else:
+        lines.append(platform_note or "end of reply")
     return lines
 
 
@@ -187,12 +262,18 @@ def _approval_lines(items: list) -> list[str]:
     return lines
 
 
-def run_text(run_id: str, agent_id: str, detail: dict, decision: dict | None) -> str:
+def run_text(run_id: str, agent_id: str, detail: dict, decision: dict | None, reply_offset: int = 0) -> str:
     head = (
         f"Run {run_id} of agent {agent_id}: {status_label(detail.get('status'))}, "
         f"started {start_time(detail.get('createdAt'))}, trigger {trigger_kind(detail)}, cost {cost_text(detail)}"
     )
-    lines = [head, *steps_block(detail.get("steps")), *approvals_block(decision)]
+    reply, note = final_reply(detail)
+    lines = [
+        head,
+        *steps_block(detail.get("steps"), reply_shown=bool(reply)),
+        *reply_block(reply, note, reply_offset),
+        *approvals_block(decision),
+    ]
     if detail.get("error"):
         lines.append(f"Error: {short(detail['error'], 600)}")
     return "\n".join(lines)

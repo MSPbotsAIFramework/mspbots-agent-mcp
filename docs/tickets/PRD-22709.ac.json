@@ -16,7 +16,7 @@
   "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent with no write tools created by the case",
   "data_ready": true,
   "result": "untested",
-  "evidence": ""
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg)."
  },
  {
   "id": "TC-RUN-002",
@@ -36,8 +36,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_final_reply_table_kept_whole"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_final_reply_table_kept_whole green"
  },
  {
   "id": "TC-RUN-003",
@@ -56,7 +56,7 @@
   "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent with no write tools created by the case",
   "data_ready": true,
   "result": "untested",
-  "evidence": ""
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg)."
  },
  {
   "id": "TC-RUN-004",
@@ -76,8 +76,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_reply_pages_reassemble"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_reply_pages_reassemble green"
  },
  {
   "id": "TC-RUN-005",
@@ -97,8 +97,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_reply_limit_boundary"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_reply_limit_boundary green"
  },
  {
   "id": "TC-RUN-006",
@@ -118,8 +118,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_reply_offset_bounds"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_reply_offset_bounds green"
  },
  {
   "id": "TC-RUN-007",
@@ -139,8 +139,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_reply_masks_secrets_across_cut"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_reply_masks_secrets_across_cut green"
  },
  {
   "id": "TC-RUN-008",
@@ -160,8 +160,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_reply_falls_back_to_step_text"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_reply_falls_back_to_step_text green"
  },
  {
   "id": "TC-RUN-009",
@@ -181,8 +181,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_reply_picks_last_turn_text"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_reply_picks_last_turn_text green"
  },
  {
   "id": "TC-RUN-010",
@@ -201,8 +201,8 @@
   "tests": [
    "tests/test_runs.py::test_get_run_steps_order_approvals_cost_and_error"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_steps_order_approvals_cost_and_error green"
  },
  {
   "id": "TC-RUN-011",
@@ -222,7 +222,7 @@
   "tests": [
    "tests/test_runs.py::test_get_run_documents_reply_limit"
   ],
-  "result": "untested",
-  "evidence": ""
+  "result": "pass",
+  "evidence": "uv run pytest -q: 243 passed, 8 skipped (2026-12-08, worktree dev07); tests/test_runs.py::test_get_run_documents_reply_limit green"
  }
 ]
