@@ -94,7 +94,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             str | None, Field(description="IANA timezone. recurring only.")
         ] = None,
         run: Annotated[
-            bool | None, Field(description="Run once immediately on create. recurring only.")
+            bool | None, Field(description="Request one run on create (recurring only). API-made triggers are created paused, so no run starts; the reply says so.")
         ] = None,
         trigger_integration: Annotated[
             str | None, Field(description="Integration key. event only.")
@@ -114,7 +114,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Trigger types:
           - "recurring": runs on a cron schedule. Requires `schedule` (cron, e.g.
             "0 * * * *"). Minimum interval is 1 hour. `timezone` optional (e.g.
-            "America/New_York"). `run=true` runs it once immediately on create.
+            "America/New_York"). `run=true` requests one run on create; API-made triggers stay paused and do not run.
           - "event": runs when an integration emits an event. Requires
             `trigger_integration` (e.g. "connectwise") and `trigger_events`
             (e.g. ["ticket.created"]). The combination must be valid — check
@@ -177,6 +177,20 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 result = await client.post("/api/tasks", body)
             else:
                 result = await client.put(f"/api/tasks/{task_id}", body)
+            # PRD-22707: tolerate platforms that only report paused_reason.
+            data = result.get("data")
+            if creating and run is True and result.get("success") is True and isinstance(data, dict):
+                skipped = data.get("run_started") is False or (
+                    "run_started" not in data and data.get("paused_reason")
+                )
+                if skipped:
+                    note = (
+                        "Created paused (created by API); the run you asked for did not start. "
+                        "A person turns it on in Agent Hub."
+                        if data.get("paused_reason") == "created_by_api"
+                        else "The run you asked for did not start. Check the trigger and agent state in Agent Hub."
+                    )
+                    result = {**result, "note": note}
             return dump_json(result)
         except AgentError as e:
             return e.to_envelope()
@@ -217,20 +231,15 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    # NOTE: mspbotsagent_run_trigger is temporarily hidden from external
-    # clients: its @mcp.tool decorator below is commented out, so it no
-    # longer appears in tools/list and cannot be called. The implementation
-    # is left untouched; re-expose by uncommenting the decorator (and the
-    # matching entry in tests/test_tools.py).
-
-    # @mcp.tool()
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False))
     async def mspbotsagent_run_trigger(
         task_id: Annotated[str, Field(description="Trigger to run now.")],
     ) -> str:
-        """Run a trigger right now, e.g. "run this schedule now" or "test this trigger".
+        """Start one run now. The agent must be switched on in Agent Hub first.
 
-        Fires immediately regardless of its schedule/event — no need to wait
-        for the next scheduled time or event.
+        Turns on a paused manual trigger if needed. Refuses a paused schedule
+        or event trigger; a person must turn those on in Agent Hub.
+        Each call starts another run, subject to the agent's run limits.
         """
         client = client_factory()
         if client is None:
