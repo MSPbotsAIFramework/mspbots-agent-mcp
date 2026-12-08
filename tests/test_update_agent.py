@@ -9,6 +9,7 @@ stateless server sends and how it renders the platform's answer for the person.
 import json
 
 import pytest
+from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
 from mspbots_agent_mcp.api_client import AgentError
@@ -48,7 +49,7 @@ APPLIED = {
 }
 
 
-class FakeClient:
+class FakeClient(LinkMixin):
     def __init__(self, reply=None, error=None):
         self.calls = []
         self.reply = reply if reply is not None else APPLIED
@@ -173,7 +174,7 @@ def test_long_instruction_changes_are_capped_at_200_lines():
 async def test_switched_off_agent_is_written_in_the_one_call():
     reply = {"success": True, "data": {**APPLIED["data"], "confirmed": False, "skills": []}}
     out = json.loads(await call(FakeClient(reply=reply), agent_id="a1", settings={"toolCallLimit": 30}))
-    assert out == {"confirmed": False, "agent": {"id": "a1", "toolCallLimit": 30}, "version": 8}
+    assert out == {"url": "https://int.example.test/apps/mb-platform-agent/next/agent/a1", "confirmed": False, "agent": {"id": "a1", "toolCallLimit": 30}, "version": 8}
 
 
 @pytest.mark.asyncio

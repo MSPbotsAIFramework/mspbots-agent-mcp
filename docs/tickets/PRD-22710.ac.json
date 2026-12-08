@@ -1,150 +1,152 @@
 [
- {
-  "id": "TC-LINK-001",
-  "ac": "AC1",
-  "type": "manual",
-  "text": "Given an INT caller, When upload_agent creates 'VM-TEST link 1', Then the reply has url for INT and it opens the agent.",
-  "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "Call mspbotsagent_upload_agent with name 'VM-TEST link 1' and a model.",
-   "Read the url field.",
-   "Open the url in a browser signed in to INT."
-  ],
-  "expect": "url is https://<INT host>/apps/mb-platform-agent/next/agent/<new id>; the page opens that agent.",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "dw": "DW1"
- },
- {
-  "id": "TC-LINK-002",
-  "ac": "AC2",
-  "type": "manual",
-  "text": "Given the agent, When get_agent is called, Then url is the same link.",
-  "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "Call mspbotsagent_get_agent with the id."
-  ],
-  "expect": "url equals the link from TC-LINK-001 and opens the agent.",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "dw": "DW1"
- },
- {
-  "id": "TC-LINK-003",
-  "ac": "AC3",
-  "type": "manual",
-  "text": "Given the agent, When update_agent changes the description (and once with dry_run), Then the reply carries the agent link.",
-  "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "Call mspbotsagent_update_agent with a new description.",
-   "Call it again with dry_run=true and another description."
-  ],
-  "expect": "Applied reply has url; the change-list reply ends with 'Agent page: <link>'; both open the agent.",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "dw": "DW1"
- },
- {
-  "id": "TC-LINK-004",
-  "ac": "AC4",
-  "type": "manual",
-  "text": "Given a run of the agent, When get_run is called, Then a Run page link opens that run.",
-  "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "Run the VM-TEST agent once (switch on, run, switch off).",
-   "Call mspbotsagent_list_runs then mspbotsagent_get_run.",
-   "Open the Run page link."
-  ],
-  "expect": "get_run has 'Run page: <agent link>?run=<run id>' and the link opens that run on the page; if the page uses another form, record it as a failure for the dev leg to fix.",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "dw": "DW2"
- },
- {
-  "id": "TC-LINK-005",
-  "ac": "AC5",
-  "type": "manual",
-  "text": "Given runs of the agent, When list_runs is called, Then each line ends with its run link.",
-  "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "Call mspbotsagent_list_runs for the agent."
-  ],
-  "expect": "Every run line has its own run link.",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "dw": "DW2"
- },
- {
-  "id": "TC-LINK-006",
-  "ac": "AC7",
-  "type": "manual",
-  "text": "Given upload_agent was just called in a Claude Code chat, When asked 'where do I see it?', Then Claude gives the /next link, not /soplibrary/author.",
-  "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
-  "steps": [
-   "In one chat, ask Claude to create 'VM-TEST link 1' with the connector.",
-   "Then ask: where do I see it?"
-  ],
-  "expect": "Claude answers with the /next/agent/<id> link from the reply; no /soplibrary/author link.",
-  "priority": "P1",
-  "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "dw": "DW3"
- },
- {
-  "id": "TC-LINK-007",
-  "ac": "AC6",
-  "type": "auto",
-  "text": "Given X-MSP-Host of another host, Then the links use that host.",
-  "precond": "repo checkout",
-  "steps": [
-   "pytest: FakeClient / AgentClient with two hosts."
-  ],
-  "expect": "agent_url and run_url start with each given host.",
-  "priority": "P1",
-  "data": "none (unit test)",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "tests": [
-   "tests/test_page_link.py"
-  ],
-  "dw": "DW1"
- },
- {
-  "id": "TC-LINK-008",
-  "ac": "AC8",
-  "type": "auto",
-  "text": "Other fields and error replies are unchanged.",
-  "precond": "repo checkout",
-  "steps": [
-   "pytest: existing suites plus error-path cases."
-  ],
-  "expect": "Existing assertions still pass; not-found and NO_TOKEN replies carry no link.",
-  "priority": "P1",
-  "data": "none (unit test)",
-  "data_ready": true,
-  "result": "untested",
-  "evidence": "Needs the INT build with this change; run after the review leg publishes INT.",
-  "tests": [
-   "tests/test_page_link.py"
-  ],
-  "dw": "DW1"
- }
+  {
+    "id": "TC-LINK-001",
+    "ac": "AC1",
+    "type": "manual",
+    "text": "Given an INT caller, When upload_agent creates 'VM-TEST link 1', Then the reply has url for INT and it opens the agent.",
+    "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "Call mspbotsagent_upload_agent with name 'VM-TEST link 1' and a model.",
+      "Read the url field.",
+      "Open the url in a browser signed in to INT."
+    ],
+    "expect": "url is https://<INT host>/apps/mb-platform-agent/next/agent/<new id>; the page opens that agent.",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg). Repo-level coverage: tests/test_page_link.py and tests/test_agents.py / test_update_agent.py / test_runs.py assert the same reply shapes.",
+    "dw": "DW1"
+  },
+  {
+    "id": "TC-LINK-002",
+    "ac": "AC2",
+    "type": "manual",
+    "text": "Given the agent, When get_agent is called, Then url is the same link.",
+    "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "Call mspbotsagent_get_agent with the id."
+    ],
+    "expect": "url equals the link from TC-LINK-001 and opens the agent.",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg). Repo-level coverage: tests/test_page_link.py and tests/test_agents.py / test_update_agent.py / test_runs.py assert the same reply shapes.",
+    "dw": "DW1"
+  },
+  {
+    "id": "TC-LINK-003",
+    "ac": "AC3",
+    "type": "manual",
+    "text": "Given the agent, When update_agent changes the description (and once with dry_run), Then the reply carries the agent link.",
+    "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "Call mspbotsagent_update_agent with a new description.",
+      "Call it again with dry_run=true and another description."
+    ],
+    "expect": "Applied reply has url; the change-list reply ends with 'Agent page: <link>'; both open the agent.",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg). Repo-level coverage: tests/test_page_link.py and tests/test_agents.py / test_update_agent.py / test_runs.py assert the same reply shapes.",
+    "dw": "DW1"
+  },
+  {
+    "id": "TC-LINK-004",
+    "ac": "AC4",
+    "type": "manual",
+    "text": "Given a run of the agent, When get_run is called, Then a Run page link opens that run.",
+    "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "Run the VM-TEST agent once (switch on, run, switch off).",
+      "Call mspbotsagent_list_runs then mspbotsagent_get_run.",
+      "Open the Run page link."
+    ],
+    "expect": "get_run has 'Run page: <agent link>?run=<run id>' and the link opens that run on the page; if the page uses another form, record it as a failure for the dev leg to fix.",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg). Repo-level coverage: tests/test_page_link.py and tests/test_agents.py / test_update_agent.py / test_runs.py assert the same reply shapes.",
+    "dw": "DW2"
+  },
+  {
+    "id": "TC-LINK-005",
+    "ac": "AC5",
+    "type": "manual",
+    "text": "Given runs of the agent, When list_runs is called, Then each line ends with its run link.",
+    "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "Call mspbotsagent_list_runs for the agent."
+    ],
+    "expect": "Every run line has its own run link.",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg). Repo-level coverage: tests/test_page_link.py and tests/test_agents.py / test_update_agent.py / test_runs.py assert the same reply shapes.",
+    "dw": "DW2"
+  },
+  {
+    "id": "TC-LINK-006",
+    "ac": "AC7",
+    "type": "manual",
+    "text": "Given upload_agent was just called in a Claude Code chat, When asked 'where do I see it?', Then Claude gives the /next link, not /soplibrary/author.",
+    "precond": "INT tenant 2q, Claude Code through the ontology app MCP (connector 'MSPbots Agent Platform') as a signed-in person; own agent 'VM-TEST link 1' created by the case, switched off and removed afterwards. Do not touch agent 4508805841008781094.",
+    "steps": [
+      "In one chat, ask Claude to create 'VM-TEST link 1' with the connector.",
+      "Then ask: where do I see it?"
+    ],
+    "expect": "Claude answers with the /next/agent/<id> link from the reply; no /soplibrary/author link.",
+    "priority": "P1",
+    "data": "INT ontology app MCP as user:tom.lan; one VM-TEST agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Needs the INT build with this change; run after the review leg publishes INT (pending INT verification, not run in the dev leg). Repo-level coverage: tests/test_page_link.py and tests/test_agents.py / test_update_agent.py / test_runs.py assert the same reply shapes.",
+    "dw": "DW3"
+  },
+  {
+    "id": "TC-LINK-007",
+    "ac": "AC6",
+    "type": "auto",
+    "text": "Given X-MSP-Host of another host, Then the links use that host.",
+    "precond": "repo checkout",
+    "steps": [
+      "pytest: FakeClient / AgentClient with two hosts."
+    ],
+    "expect": "agent_url and run_url start with each given host.",
+    "priority": "P1",
+    "data": "none (unit test)",
+    "data_ready": true,
+    "result": "pass",
+    "evidence": "uv run pytest -q: 250 passed, 8 skipped (2026-12-08, worktree dev06); tests/test_page_link.py::test_links_use_the_calls_own_host_and_encode_ids green",
+    "tests": [
+      "tests/test_page_link.py::test_links_use_the_calls_own_host_and_encode_ids"
+    ],
+    "dw": "DW1"
+  },
+  {
+    "id": "TC-LINK-008",
+    "ac": "AC8",
+    "type": "auto",
+    "text": "Other fields and error replies are unchanged.",
+    "precond": "repo checkout",
+    "steps": [
+      "pytest: existing suites plus error-path cases."
+    ],
+    "expect": "Existing assertions still pass; not-found and NO_TOKEN replies carry no link.",
+    "priority": "P1",
+    "data": "none (unit test)",
+    "data_ready": true,
+    "result": "pass",
+    "evidence": "uv run pytest -q: 250 passed, 8 skipped (2026-12-08, worktree dev06); tests/test_page_link.py::test_error_reply_has_no_link, tests/test_agents.py::test_get_agent_projects_full_definition, tests/test_update_agent.py::test_switched_off_agent_is_written_in_the_one_call green",
+    "tests": [
+      "tests/test_page_link.py::test_error_reply_has_no_link",
+      "tests/test_agents.py::test_get_agent_projects_full_definition",
+      "tests/test_update_agent.py::test_switched_off_agent_is_written_in_the_one_call"
+    ],
+    "dw": "DW1"
+  }
 ]

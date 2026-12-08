@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
 from mspbots_agent_mcp.api_client import AgentError
@@ -10,7 +11,7 @@ from mspbots_agent_mcp.tools import runs
 from mspbots_agent_mcp.tools._run_text import mask_text, mask_value
 
 
-class FakeClient:
+class FakeClient(LinkMixin):
     def __init__(self, listing=None, details=None, decision=None, decision_error=None, error=None):
         self.listing, self.details, self.decision = listing, details or {}, decision
         self.decision_error, self.error = decision_error, error

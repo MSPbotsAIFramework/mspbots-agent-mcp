@@ -114,7 +114,7 @@ def cost_text(detail: dict | None) -> str:
     return f"{float(detail['credits']):.2f} credits"
 
 
-def run_line(n: int, row: dict, detail: dict | None) -> str:
+def run_line(n: int, row: dict, detail: dict | None, page_url: str | None = None) -> str:
     approval = row.get("approval")
     waiting = "yes" if approval else "no"
     kind = trigger_kind(row, detail)
@@ -122,6 +122,7 @@ def run_line(n: int, row: dict, detail: dict | None) -> str:
         f"{n}. {start_time(row.get('createdAt'))}  {status_label(row.get('status'))}  {kind}  "
         f"{cost_text(detail)}  approvals waiting: {waiting}  "
         f"agent {short(row.get('agentId'), 60)}  run {row.get('runId')}  thread {row.get('threadId')}"
+        + (f"  link: {page_url}" if page_url else "")
     )
 
 
@@ -191,7 +192,7 @@ def final_reply(detail: dict) -> tuple[str, str | None]:
     step_out = steps[-1].get("output") if steps else None
     if isinstance(step_out, dict) and step_out.get("text"):
         note = (
-            "output truncated by the platform at 4000 characters; open the run in Agent Hub to read the rest."
+            "output truncated by the platform at 4000 characters; open the run on the agent page to read the rest."
             if step_out.get("truncated") else None
         )
         return str(step_out["text"]), note
@@ -262,7 +263,9 @@ def _approval_lines(items: list) -> list[str]:
     return lines
 
 
-def run_text(run_id: str, agent_id: str, detail: dict, decision: dict | None, reply_offset: int = 0) -> str:
+def run_text(
+    run_id: str, agent_id: str, detail: dict, decision: dict | None, reply_offset: int = 0, page_url: str | None = None
+) -> str:
     head = (
         f"Run {run_id} of agent {agent_id}: {status_label(detail.get('status'))}, "
         f"started {start_time(detail.get('createdAt'))}, trigger {trigger_kind(detail)}, cost {cost_text(detail)}"
@@ -270,6 +273,7 @@ def run_text(run_id: str, agent_id: str, detail: dict, decision: dict | None, re
     reply, note = final_reply(detail)
     lines = [
         head,
+        *([f"Run page: {page_url}"] if page_url else []),
         *steps_block(detail.get("steps"), reply_shown=bool(reply)),
         *reply_block(reply, note, reply_offset),
         *approvals_block(decision),
