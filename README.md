@@ -574,3 +574,7 @@ curl -X POST http://localhost:8080/mcp \
 > ⚠️ This is a public repository. Never write real tokens, tenant ids or other
 > sensitive values into any committed file — the `<token>` / `<tenant-id>` above are
 > placeholders only.
+
+### Start a run
+
+`mspbotsagent_run_trigger(task_id)` starts one run after a person switches the agent on in Agent Hub. It is a non-idempotent write tool. It can turn on a paused manual trigger, but cannot turn on an agent or a paused schedule/event trigger. API-created schedules stay paused; a requested first run is reported as skipped.
