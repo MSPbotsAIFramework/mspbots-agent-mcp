@@ -59,9 +59,7 @@ EXPECTED_TOOLS = {
     "mspbotsagent_upsert_trigger": (set(), set()),
     "mspbotsagent_delete_trigger": ({"task_id"}, {"destructiveHint"}),
     "mspbotsagent_get_trigger_catalog": (set(), {"readOnlyHint"}),
-    # run_trigger — temporarily not registered in triggers.py, so not externally
-    # visible. Restore this entry together with the @mcp.tool decorator.
-    # "mspbotsagent_run_trigger": ({"task_id"}, set()),
+    "mspbotsagent_run_trigger": ({"task_id"}, set()),
     # agent policy: permissions / evaluation / approval
     "mspbotsagent_get_agent_permissions": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),

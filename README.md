@@ -143,7 +143,10 @@ all of them (large).
 `enabled: false` switches them off (the agent can no longer see or call them),
 `enabled: true` switches them back on. A change takes effect on the agent's
 **next chat** — there is no ~30s restart to wait out and no need to start a new
-thread. For "all on / all off", read the current names first and pass the whole
+thread. The "MSPbots Agent Platform" system connector is fixed: its tools
+cannot be switched per agent, and a call on it is refused with an error
+(never reported as success); limit an agent through its instructions or an
+approval rule instead. For "all on / all off", read the current names first and pass the whole
 batch in **one** call (`restartRequired` in the response is always `true`, but
 the agent picks the change up on its next chat regardless; `pending: true`
 means the switch was saved but not yet synced to the agent's config).
@@ -183,15 +186,8 @@ belongs to one `agentId`.
 | `mspbotsagent_teams_channel_send` | Post to a Teams channel through the safety gate: needs the agent's channel-send switch on, the channel on its list, the channel in the client's Microsoft 365 tenant, and under 20 posts/hour/channel; every attempt is logged | same as preview |
 | `mspbotsagent_delete_trigger` | Delete a trigger (cannot be undone) | `task_id` (required) |
 | `mspbotsagent_get_trigger_catalog` | List the integration + events combinations that are valid for event triggers | none |
-| `mspbotsagent_run_trigger` 🚫 | Run one trigger manually, right now (for testing or a catch-up run) — **currently not exposed** | `task_id` (required) |
+| `mspbotsagent_run_trigger` | Start one run on an agent switched on by a person; enables only a paused manual trigger | `task_id` (required) |
 
-> 🚫 **`mspbotsagent_run_trigger` is currently not exposed.** Its `@mcp.tool`
-> decorator is commented out in `src/mspbots_agent_mcp/tools/triggers.py`, so it
-> no longer appears in `tools/list` and cannot be called by external clients. The
-> implementation stays in that file; re-enable by uncommenting the decorator
-> (and the matching entry in `tests/test_tools.py`). The row above describes it
-> as implemented; the other four trigger tools are unaffected.
->
 > Creating via `upsert` requires `agent_id`/`name`/`prompt`/`type`; `recurring` also
 > requires `schedule` (cron, 1h minimum interval), and `event` requires
 > `trigger_integration` + `trigger_events`, whose combination must appear in the
@@ -578,3 +574,7 @@ curl -X POST http://localhost:8080/mcp \
 > ⚠️ This is a public repository. Never write real tokens, tenant ids or other
 > sensitive values into any committed file — the `<token>` / `<tenant-id>` above are
 > placeholders only.
+
+### Start a run
+
+`mspbotsagent_run_trigger(task_id)` starts one run after a person switches the agent on in Agent Hub. It is a non-idempotent write tool. It can turn on a paused manual trigger, but cannot turn on an agent or a paused schedule/event trigger. API-created schedules stay paused; a requested first run is reported as skipped.

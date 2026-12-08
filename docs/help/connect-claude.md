@@ -73,6 +73,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_list_versions` | List an agent's versions, newest first, with who changed what and when. |
 | `mspbotsagent_propose_notification_recipients` | Propose who gets an agent's approval e-mails or failure alerts; nothing changes until the owner confirms. |
 | `mspbotsagent_rollback_agent` | Restore an earlier version as the agent's live configuration. |
+| `mspbotsagent_run_trigger` | Start one run after a person switches the agent on in Agent Hub; turns on only a paused manual trigger. |
 | `schedule_resume` | Pause a run until a time, then continue it in the same run. |
 | `mspbotsagent_set_agent_twilio_tenant_config` | Set or clear workspace-level Twilio channel settings for an agent. |
 | `mspbotsagent_set_connector_tools` | Turn a connector's tools on or off for one agent. |
