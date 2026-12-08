@@ -1,6 +1,7 @@
 # PRD-22705 · Code review
 
 ## Round 1 · 2026-12-08 · reviewed 68b2e9b (base e93a92c)
+Status: frozen @ 68b2e9b
 
 Verdict: approved
 
