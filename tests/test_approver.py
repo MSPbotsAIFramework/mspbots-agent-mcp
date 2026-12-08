@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
 from mspbots_agent_mcp.api_client import AgentError
@@ -34,7 +35,7 @@ DIRECTORY = {
 ACK = {"success": True, "id": "a1", "updatedAt": "T"}
 
 
-class _Stub:
+class _Stub(LinkMixin):
     def __init__(self, approvers=None, approver_exc=None, put_exc=None, directory_exc=None):
         self.puts, self.approvers, self.gets = [], approvers or [], []
         self.approver_exc, self.put_exc, self.directory_exc = approver_exc, put_exc, directory_exc

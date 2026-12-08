@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
 from mspbots_agent_mcp.config import Settings
@@ -73,7 +74,7 @@ async def test_only_the_two_agent_tools_carry_the_pointer():
         assert FINAL_REPLY_HEADING not in blob, name
 
 
-class _Client:
+class _Client(LinkMixin):
     def __init__(self):
         self.posts = []
         self.puts = []

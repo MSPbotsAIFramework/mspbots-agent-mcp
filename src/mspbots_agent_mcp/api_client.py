@@ -1,5 +1,6 @@
 import asyncio
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -11,6 +12,8 @@ from ._json import error_envelope
 # Callers pass the full sub-path below this prefix, e.g.
 #   "/api/capabilities/connectors", "/api/tasks", "/api/agents/<id>".
 _APP_PREFIX = "/apps/mb-platform-agent"
+# PRD-22710: the Headless v1 agent page, under the same prefix.
+_AGENT_PAGE = "/next/agent"
 
 _TIMEOUT = httpx.Timeout(connect=5.0, read=30.0, write=10.0, pool=5.0)
 _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
@@ -97,6 +100,14 @@ class AgentClient:
         # PRD-22560: the person the Connector signed in. The Agent API honours it only on the tenant
         # key and then runs the call as that person (owner / dev-role gate, creator, history actor).
         self._acting_user_id = acting_user_id
+
+    def agent_url(self, agent_id: str) -> str:
+        """PRD-22710: the agent's Headless page on the host this call runs against."""
+        return f"{self._base_url}{_AGENT_PAGE}/{quote(str(agent_id), safe='')}"
+
+    def run_url(self, agent_id: str, run_id: str) -> str:
+        """PRD-22710: one run on that page (the `?run=` form is an assumption; see the ticket doc)."""
+        return f"{self.agent_url(agent_id)}?run={quote(str(run_id), safe='')}"
 
     def _headers(self) -> dict[str, str]:
         headers = {
