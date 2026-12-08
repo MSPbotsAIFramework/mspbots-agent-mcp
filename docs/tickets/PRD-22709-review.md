@@ -1,5 +1,7 @@
 # PRD-22709 · Code review
 
+Status: frozen @ 0b36b03
+
 ## Round 1 · 2026-12-08 · reviewed dev/PRD-22709 f7595fa (base main 74700b5)
 
 Verdict: approved
