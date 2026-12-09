@@ -460,7 +460,7 @@
     ],
     "expect": "All tests pass; one changed description, +1 sentence <= 200 characters",
     "result": "pass",
-    "evidence": "main 83cb2eb: uv run pytest -q: 234 passed, 8 skipped (2026-12-08). tools/list diff against pre-card main unchanged from round 2 (only upsert_agent_permissions description; added sentence <=200 chars)."
+    "evidence": "2026-12-09 on dev/PRD-22474 synced with main d9d4e29: uv run pytest -q: 282 passed, 8 skipped. tools/list diff against pre-card main: only upsert_agent_permissions description (added sentence <=200 chars) and get_agent output, unchanged since round 2."
   },
   {
     "id": "TC24",
