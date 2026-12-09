@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
 from mspbots_agent_mcp.api_client import AgentError
@@ -10,7 +11,7 @@ from mspbots_agent_mcp.tools import runs
 from mspbots_agent_mcp.tools._run_text import mask_text, mask_value
 
 
-class FakeClient:
+class FakeClient(LinkMixin):
     def __init__(self, listing=None, details=None, decision=None, decision_error=None, error=None):
         self.listing, self.details, self.decision = listing, details or {}, decision
         self.decision_error, self.error = decision_error, error
@@ -192,3 +193,143 @@ async def test_both_tools_are_read_only():
         assert tools[name].annotations.readOnlyHint is True
         assert len(tools[name].description) <= 500
     assert "No Agent Platform credentials" in await call("mspbotsagent_get_run", None, agent_id="a", run_id="r", thread_id="t")
+
+
+# ---- PRD-22709: Final reply section, size limit and paging ----
+
+import re  # noqa: E402
+
+from mspbots_agent_mcp.tools._run_text import MAX_REPLY_CHARS  # noqa: E402
+
+
+def _reply_detail(reply, step_text="x", truncated=False, with_messages=True, content=None):
+    d = _detail(steps=[{"status": "success", "tools": [], "paused": [],
+                        "output": {"text": step_text, "truncated": truncated}}])
+    if with_messages:
+        d["output"] = {"messages": [
+            {"type": "human", "content": "go"},
+            {"type": "ai", "content": content if content is not None else reply},
+        ]}
+    return d
+
+
+async def _get_run(detail, **extra):
+    client = FakeClient(details={"r1": detail})
+    return await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1", **extra)
+
+
+def _table():
+    rows = ["| Ticket | Subject | Priority | Owner | Status | Opened | Client |", "|---|---|---|---|---|---|---|"]
+    rows += [f"| T-{i} | Printer down at the front desk {i} | High | Ann | Open | 2026-12-0{i} | Acme |" for i in range(1, 6)]
+    return "Triaged 5 tickets.\n\n" + "\n".join(rows)
+
+
+@pytest.mark.asyncio
+async def test_get_run_final_reply_table_kept_whole():
+    table = _table()
+    out = await _get_run(_reply_detail(table))
+    assert table in out
+    assert "truncated" not in out
+    assert "see Final reply below" in out
+    assert "Final reply (" in out and "characters)" in out
+
+
+def _read_all(detail):
+    async def go():
+        parts, offset = [], 0
+        while True:
+            out = await _get_run(detail, reply_offset=offset)
+            body = out.split("Final reply (", 1)[1].split("):\n", 1)[1].split("\nApprovals waiting", 1)[0]
+            m = re.search(r"\noutput truncated at (\d+) characters of (\d+)\. Call get_run again with reply_offset=(\d+)", body)
+            if not m:
+                assert body.endswith("end of reply")
+                parts.append(body[: -len("\nend of reply")])
+                return parts
+            assert m.group(1) == m.group(3)
+            parts.append(body[: m.start()])
+            offset = int(m.group(1))
+    return go()
+
+
+@pytest.mark.asyncio
+async def test_get_run_reply_pages_reassemble():
+    lines = [f"{i:04d} " + "x" * 70 for i in range(1, 300)]
+    reply = "\n".join(lines)
+    assert len(reply) > 21000
+    parts = await _read_all(_reply_detail(reply))
+    assert len(parts) >= 3
+    assert all(len(p) <= MAX_REPLY_CHARS for p in parts)
+    # parts split on line breaks (the break stays at the end of the part, trimmed for display)
+    assert "\n".join(p.rstrip("\n") for p in parts) == reply
+
+
+@pytest.mark.asyncio
+async def test_get_run_reply_limit_boundary():
+    out = await _get_run(_reply_detail("a" * MAX_REPLY_CHARS))
+    assert "end of reply" in out and "output truncated" not in out
+    out = await _get_run(_reply_detail("a" * (MAX_REPLY_CHARS + 1)))
+    assert f"output truncated at {MAX_REPLY_CHARS} characters of {MAX_REPLY_CHARS + 1}" in out
+
+
+@pytest.mark.asyncio
+async def test_get_run_reply_offset_bounds():
+    out = await _get_run(_reply_detail("b" * 100), reply_offset=99999)
+    assert "nothing after character 99999 (reply has 100 characters)" in out
+    client = FakeClient(details={"r1": _reply_detail("x")})
+    with pytest.raises(Exception):
+        await call("mspbotsagent_get_run", client, agent_id="a1", run_id="r1", thread_id="t1", reply_offset=-1)
+    assert client.gets == []
+
+
+@pytest.mark.asyncio
+async def test_get_run_reply_masks_secrets_including_across_the_cut():
+    secret = "sk-" + "A" * 30
+    reply = "y" * (MAX_REPLY_CHARS - 10) + " " + secret + "\n" + "tail " * 20
+    out1 = await _get_run(_reply_detail(reply))
+    out2 = await _get_run(_reply_detail(reply), reply_offset=MAX_REPLY_CHARS - 10)
+    for out in (out1, out2):
+        assert "AAAA" not in out
+    assert "***" in out1 + out2
+    out = await _get_run(_reply_detail("Authorization: Bearer abcdefghijkl1234 and password=hunter2xyz"))
+    assert "abcdefghijkl1234" not in out and "hunter2xyz" not in out
+
+
+@pytest.mark.asyncio
+async def test_get_run_reply_falls_back_to_step_text_and_names_platform_cut():
+    out = await _get_run(_reply_detail("", step_text="line1\nline2", truncated=True, with_messages=False))
+    assert "line1\nline2" in out
+    assert "output truncated by the platform at 4000 characters" in out
+    out = await _get_run(_reply_detail("", step_text="whole", with_messages=False))
+    assert "whole" in out and "end of reply" in out
+
+
+@pytest.mark.asyncio
+async def test_get_run_reply_uses_last_turn_non_tool_text_blocks():
+    d = _reply_detail("")
+    d["output"] = {"messages": [
+        {"type": "human", "content": "earlier"}, {"type": "ai", "content": "OLD ANSWER"},
+        {"type": "human", "content": "now"}, {"type": "tool", "content": "TOOL DUMP"},
+        {"type": "ai", "content": [{"type": "text", "text": "part A"}, {"type": "text", "text": "part B"}]},
+    ]}
+    out = await _get_run(d)
+    assert "part A\npart B" in out
+    assert "OLD ANSWER" not in out and "TOOL DUMP" not in out
+
+
+@pytest.mark.asyncio
+async def test_get_run_without_reply_has_no_section():
+    d = _detail(steps=[{"status": "success", "tools": ["t"], "paused": [], "output": {}}])
+    out = await _get_run(d)
+    assert "Final reply" not in out
+    assert "1. t - success" in out and "Approvals waiting: none" in out
+
+
+@pytest.mark.asyncio
+async def test_get_run_description_states_limit_and_offset():
+    mcp = FastMCP("t")
+    runs.register(mcp, lambda: None)
+    tool = next(t for t in await mcp.list_tools() if t.name == "mspbotsagent_get_run")
+    assert str(MAX_REPLY_CHARS) in tool.description and "reply_offset" in tool.description
+    readme = open("README.md", encoding="utf-8").read()
+    row = next(line for line in readme.splitlines() if "`mspbotsagent_get_run` |" in line)
+    assert "8000" in row and "reply_offset" in row
