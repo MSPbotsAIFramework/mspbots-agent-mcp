@@ -60,6 +60,11 @@ EXPECTED_TOOLS = {
     "mspbotsagent_delete_trigger": ({"task_id"}, {"destructiveHint"}),
     "mspbotsagent_get_trigger_catalog": (set(), {"readOnlyHint"}),
     "mspbotsagent_run_trigger": ({"task_id"}, set()),
+    # watches (PRD-22433): the agent says what it waits for and ends; the platform
+    # checks it with no model call and wakes the agent. Push can create, so no hints.
+    "mspbotsagent_push_watch": ({"agent_id", "key", "instructions", "sources"}, set()),
+    "mspbotsagent_list_watches": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_cancel_watch": ({"watch_id"}, {"destructiveHint"}),
     # agent policy: permissions / evaluation / approval
     "mspbotsagent_get_agent_permissions": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),
@@ -193,6 +198,11 @@ async def test_tools_list_snapshot():
         "mspbotsagent_upload_agent",
         # PRD-22710: the full-definition field list plus the shared page-link sentence.
         "mspbotsagent_get_agent",
+        # PRD-22433: the three source kinds (event / read-only query / time), the four
+        # per-outcome instructions, and the same-key-replaces rule are each load-bearing
+        # for calling it correctly -- an agent that reads none of them pushes a watch with
+        # no way to be answered, or piles up duplicates. Same justification as upsert_trigger.
+        "mspbotsagent_push_watch",
     }
     # Collected, not asserted one at a time: a bare `assert` inside the loop
     # stops at the first offender and hides the rest, which is how this budget
