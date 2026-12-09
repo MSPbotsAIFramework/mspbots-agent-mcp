@@ -78,7 +78,8 @@ async def test_rollback_posts_restore_and_projects():
              "previous": {"version": 6}, "from": {"version": 4}}}
     client = FakeClient(post_reply=reply)
     out = await call("mspbotsagent_rollback_agent", client, agent_id="a1", version=4)
-    assert client.posts == [("/api/agents/a1/versions/4/restore", {})]
+    # PRD-22712: the tool now always asks the platform to confirm first on a switched-on agent.
+    assert client.posts == [("/api/agents/a1/versions/4/restore", {"confirmFirst": True, "mode": "apply"})]
     assert (out["changed"], out["restored_version"], out["previous_version"], out["new_version"]) == (
         True, 4, 6, 7)
 
