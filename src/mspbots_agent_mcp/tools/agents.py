@@ -11,6 +11,7 @@ from pydantic import Field
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
 from ..approver_guidance import APPROVER_DESCRIPTION_SENTENCE
+from ..page_link import PAGE_LINK_SENTENCE
 from ..final_reply_rule import (
     INSTRUCTIONS_PARAM_SENTENCE,
     PROMPT_PARAM_SENTENCE,
@@ -25,7 +26,7 @@ from ._agent_setup import (
     split_lifelines,
     validate_triggers,
 )
-from ._common import NO_TOKEN
+from ._common import CONNECTOR_TOOLS_DEFAULT_SENTENCE, NO_TOKEN
 from .triggers import trigger_body
 
 # Permissions, evaluation, and human-in-loop approval all live on the SAME
@@ -1133,6 +1134,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         return dump_json(projected)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    @append_to_doc(PAGE_LINK_SENTENCE)
     async def mspbotsagent_get_agent(
         agent_id: Annotated[str, Field(description="Agent to read.")],
     ) -> str:
@@ -1183,12 +1185,15 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             )
         except AgentError:
             detail.update(approver=None, approver_unavailable=True)
+        detail["url"] = client.agent_url(agent_id)  # PRD-22710
         return dump_json(detail)
 
     # upload_agent is neither read-only, nor idempotent (see docstring), nor destructive — no
     # hint fits, the same category mspbotsagent_upsert_trigger's create-shaped half is already in.
     @mcp.tool()
     @append_to_doc(UPLOAD_DESCRIPTION_SENTENCE)
+    @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
+    @append_to_doc(PAGE_LINK_SENTENCE)
     async def mspbotsagent_upload_agent(
         name: _P_NAME,
         model: _P_MODEL,
@@ -1224,7 +1229,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         not-installed connector, or an invalid trigger, refuses the whole call
         and creates nothing), then applied to the new agent. The new agent's
         permissions are the platform's restricted default unless `permission`
-        is given. Tell the user a person switches the agent on in Agent Hub or
+        is given. Tell the user a person switches the agent on
         on the agent page; event triggers also wait for admin approval. If the
         answer has `partial: true` the agent exists (off): fix the items under
         `failed` on that agent id with mspbotsagent_set_connector_tools or
@@ -1290,8 +1295,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         for row in resolved_connectors:
             item = f"connector:{row.get('integration') or row.get('id')}"
             try:
+                # PRD-22711: initialTools "on" = the newly attached connector starts with its
+                # tools on (connector-declared default-off tools excepted); an older platform
+                # ignores the field.
                 res = await client.put(
-                    f"/api/agents/{agent_id}/connectors", {"id": row.get("id"), "enabled": True}
+                    f"/api/agents/{agent_id}/connectors",
+                    {"id": row.get("id"), "enabled": True, "initialTools": "on"},
                 )
             except AgentError as e:
                 failed.append({"item": item, "error": e.message})
@@ -1320,6 +1329,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         # PRD-22561 r3: same split as get_agent, so both list the same `connectors` (AC4).
         out["connectors"], out["system_connectors"] = split_lifelines(out_connectors)
         out["triggers"] = out_triggers
+        if agent_id:
+            out["url"] = client.agent_url(agent_id)  # PRD-22710
         if failed:
             out.update(partial=True, applied=applied, failed=failed)
         return dump_json(out)
@@ -1397,6 +1408,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         )
     )
     @append_to_doc(UPDATE_DESCRIPTION_SENTENCE)
+    @append_to_doc(PAGE_LINK_SENTENCE)
     async def mspbotsagent_update_agent(
         agent_id: Annotated[str, Field(description="Agent to change.")],
         name: Annotated[str | None, Field(description="New agent name.")] = None,
@@ -1532,9 +1544,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         if not isinstance(data, dict):
             return error_envelope("upstream_error", "unexpected platform answer", True)
         if not data.get("applied"):
-            return _render_change_list(data, agent_id)
+            return f"{_render_change_list(data, agent_id)}\nAgent page: {client.agent_url(agent_id)}"
 
-        out: dict = {"confirmed": bool(data.get("confirmed"))}
+        out: dict = {"confirmed": bool(data.get("confirmed")), "url": client.agent_url(agent_id)}
         if data.get("agent") is not None:
             out["agent"] = data["agent"]
         if skills:
@@ -1634,7 +1646,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         WRITE TOOL. The agent no longer appears in mspbotsagent_list_agents or the
         Agent Hub list and runs nothing; versions, runs and cost are kept, and
         mspbotsagent_get_agent still returns it marked archived. Only a switched-off
-        agent can be archived (switch it off in Agent Hub first; this tool never does).
+        agent can be archived (switch it off on the agent page first; this tool never does).
         Owner, or a workspace admin if the agent has no owner. No restore.
         """
         client = client_factory()
