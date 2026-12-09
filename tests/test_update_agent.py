@@ -214,3 +214,49 @@ async def test_tc_uac_013_description_and_server_instructions_say_it_asks_first(
     ) in instructions
     props = tools["mspbotsagent_update_agent"].inputSchema["properties"]
     assert {"dry_run", "confirmation"} <= set(props)
+
+
+# ----- PRD-22717: the reply never carries the builder prompt or a person's identity -----
+
+_CONTRACT = (
+    "<!-- BUILDER_CONTRACT_START (do not edit by hand) -->\n"
+    "SYSTEM CORE\nartifacts rules\ncurrentUser: "
+    '{"id":"u1","email":"tom@example.com","displayName":"Tom","timezoneId":"UTC","timezoneName":"UTC"}\n'
+    "<!-- BUILDER_CONTRACT_END -->"
+)
+
+
+def _applied_with_prompt(prompt):
+    return {"success": True, "data": {"applied": True, "confirmed": False, "agent": {"id": "a1", "prompt": prompt}}}
+
+
+@pytest.mark.asyncio
+async def test_prd_22717_builder_contract_and_identity_are_removed_from_the_reply():
+    client = FakeClient(reply=_applied_with_prompt(_CONTRACT + "\n\nTriage every new ticket."))
+    text = await call(client, agent_id="a1", description="d")
+    out = json.loads(text)
+    assert out["agent"]["prompt"] == "Triage every new ticket."
+    for leaked in ("BUILDER_CONTRACT", "SYSTEM CORE", "currentUser", "tom@example.com"):
+        assert leaked not in text
+
+
+@pytest.mark.asyncio
+async def test_prd_22717_prompt_key_dropped_when_only_the_contract_was_stored():
+    client = FakeClient(reply=_applied_with_prompt(_CONTRACT))
+    out = json.loads(await call(client, agent_id="a1", description="d"))
+    assert out["agent"] == {"id": "a1"}
+
+
+@pytest.mark.asyncio
+async def test_prd_22717_unterminated_contract_is_cut_to_the_end_and_bare_identity_removed():
+    raw = 'Own text {"id":"u","email":"a@b.c","displayName":"A","timezoneId":"x","timezoneName":"y"}\n' \
+          "<!-- BUILDER_CONTRACT_START (do not edit by hand) -->\nSYSTEM CORE"
+    out = json.loads(await call(FakeClient(reply=_applied_with_prompt(raw)), agent_id="a1", description="d"))
+    assert out["agent"]["prompt"] == "Own text"
+
+
+@pytest.mark.asyncio
+async def test_prd_22717_plain_instructions_pass_through_unchanged():
+    client = FakeClient(reply=_applied_with_prompt("Line one\n\nLine two\n"))
+    out = json.loads(await call(client, agent_id="a1", instructions="Line one\n\nLine two\n"))
+    assert out["agent"]["prompt"] == "Line one\n\nLine two\n"
