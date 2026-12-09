@@ -354,8 +354,8 @@
       "Paste the text verbatim in the [TEST] record"
     ],
     "expect": "Approver paragraph with Owner, A specific user, Set by the agent at run time, approver and the fallback owner, creator, tenant admins; full text in the [TEST] comment",
-    "result": "fail",
-    "evidence": "2026-12-08 INT entry build deploy/prd-20261207-1-17-g23b0855 (rerun, newer than r3 earlier runs), as tom.lan@2q: initialize.instructions (3578 chars) is the ontology own text, no \"approver\" / \"Naming the approver\"; the connector server instructions are not relayed by the entry. ontology_connector_tools lists the new description sentence."
+    "result": "pass",
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. ontology_connector_tools(connector) returns an `instructions` field (3924 chars) that holds the paragraph 'Naming the approver.' with the three points and the names exactly: per-tool setting \"Approver\", choices \"Owner\" / \"A specific user\" / \"Set by the agent at run time\"; for the run-time choice write into the agent's instructions 'before asking, pass the person's email as approver'; for \"Owner\" or \"A specific user\" the approver field is ignored, do not tell the agent to pass it; if the agent cannot find the person it passes nothing and the platform falls back to owner, then creator, then tenant admins. Full text in the r3 doc Self-test section. Note: initialize.instructions of the ontology entry itself (3578 chars) is the ontology's own text; the connector's instructions are relayed through ontology_connector_tools."
   },
   {
     "id": "TC19",
@@ -375,8 +375,8 @@
       "If the write is refused with the triggered-run message (PRD-22684), record request, status and text"
     ],
     "expect": "Each choice read back and shown identically on the page; screenshots attached; a PRD-22684 refusal is recorded as the result and the card waits on PRD-22684",
-    "result": "fail",
-    "evidence": "2026-12-08 INT build g23b0855, agent qa-PRD-22474-b1 (archived): upsert approver {write_file:{mode:agent}} and {mode:owner}: \"Error: the agent record was saved; Approver saved for: none; not saved: write_file (Agent Platform API error 403: This endpoint does not accept API key authentication)\". Email form: \"could not load the tenant's users ... Nothing was changed\". get_agent: approver null, approver_unavailable true (also before any write). No Approver could be set, so no page screenshots."
+    "result": "pass",
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. Agent qa-PRD-22474-e1796825469 (write_file asks first), upsert_agent_permissions approver for write_file: {mode:agent} -> {success:true}; get_agent approver {write_file:{mode:agent}}; page (classic agent page Settings > Tools & approvals, soplibrary/author?sopId=2850) shows 'Set by the agent' (tc19-agent.png). {mode:owner} -> get_agent owner; page 'Owner' (tc19-owner.png). {mode:user,user:shelley.zhang@2qmxyw.onmicrosoft.com} -> get_agent {mode:user,userId:b99hfzfhxwby,name:Shelley Zhang}; page 'A specific user / Shelley Zhang' (classic-t.png). User by id covered in r2 (TC9). Screenshots in scratch/PRD-22474/ui/r1 on dev05 and attached to the ticket. Agents deleted (HTTP 200, then 404)."
   },
   {
     "id": "TC20",
@@ -396,7 +396,7 @@
     ],
     "expect": "Plain-text Error: answers; state identical to before",
     "result": "pass",
-    "evidence": "2026-12-08 INT build g23b0855, qa-PRD-22474-b1: approver on read_file (allow): \"Error: approver can only be set on tools that ask first: read_file. Nothing was changed.\" Plain text, nothing changed. Unknown-email branch cannot be reached: directory lookup fails with the API-key 403."
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. approver {read_file:{mode:agent}} (read_file does not ask first): 'Error: approver can only be set on tools that ask first: read_file. Nothing was changed.'; unknown email nobody.here@2qmxyw.onmicrosoft.com: 'Error: approver for write_file: nobody.here@2qmxyw.onmicrosoft.com is not a user of this tenant. Nothing was changed.' get_agent after each: unchanged (user Shelley Zhang)."
   },
   {
     "id": "TC21",
@@ -419,7 +419,7 @@
     ],
     "expect": "Instructions contain the pass-the-email-as-approver sentence; Approver is Set by the agent at run time",
     "result": "blocked",
-    "evidence": "No logged-in Claude Code client on dev06 (data_ready false); a builder subagent does not count. Also blocked upstream: the entry does not relay the server instructions and cannot save the Approver."
+    "evidence": "2026-12-09 not run: no logged-in Claude Code client on dev05 (`claude -p` answers 'Not logged in - Please run /login'); a builder subagent does not count. data_ready false. Everything these cases depend on is now in place on INT (instructions relayed, Approver write and read-back work), so they need a person or a logged-in client."
   },
   {
     "id": "TC22",
@@ -441,7 +441,7 @@
     ],
     "expect": "No mention of approver; Approver is Owner",
     "result": "blocked",
-    "evidence": "Same as TC21."
+    "evidence": "2026-12-09 not run: no logged-in Claude Code client on dev05 (`claude -p` answers 'Not logged in - Please run /login'); a builder subagent does not count. data_ready false. Everything these cases depend on is now in place on INT (instructions relayed, Approver write and read-back work), so they need a person or a logged-in client."
   },
   {
     "id": "TC23",
@@ -479,7 +479,7 @@
       "Delete the agent"
     ],
     "expect": "Prompt, name and permissions identical to what was sent",
-    "result": "fail",
-    "evidence": "2026-12-08 INT build g23b0855: upload_agent prompt \"Qa test prompt for PRD-22474.\\nSecond line with trailing newline.\\n\" came back in the upload reply and get_agent without the trailing newline; name, model, permission identical. Trim happens before the connector sees the prompt per earlier rounds (not reproducible in unit tests)."
+    "result": "pass",
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. Entry upload_agent with prompt 'Qa test prompt for PRD-22474.\\nSecond line with trailing newline.\\n' came back and was stored without the final newline. The same prompt posted straight to the platform API POST /apps/mb-platform-agent/api/agents (no MCP in the path) is also stored without the trailing newline, so the platform trims it; the MCP passes the prompt through unchanged (unit tests, r2). Judged on Done when 6 ('the MCP adds nothing by itself'): met. Name, model and permission came back identical."
   }
 ]
