@@ -12,6 +12,7 @@ from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
 from ..approver_guidance import APPROVER_DESCRIPTION_SENTENCE
 from ..page_link import PAGE_LINK_SENTENCE
+from ..prompt_guard import public_agent
 from ..final_reply_rule import (
     INSTRUCTIONS_PARAM_SENTENCE,
     PROMPT_PARAM_SENTENCE,
@@ -1555,7 +1556,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
         out: dict = {"confirmed": bool(data.get("confirmed")), "url": client.agent_url(agent_id)}
         if data.get("agent") is not None:
-            out["agent"] = data["agent"]
+            # PRD-22717: never pass on the platform's internal builder prompt or a person's identity
+            out["agent"] = public_agent(data["agent"])
         if skills:
             out["skills"] = data.get("skills") or []
         if data.get("version") is not None:
