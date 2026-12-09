@@ -187,6 +187,10 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "mspbotsagent_update_agent never changes a switched-on agent on the first call: it "
             "returns the change list and a confirmation value; show the list to the person, ask "
             "them, and call again with the value only after they confirm; "
+            # PRD-22712 (AC6): rollback_agent follows the same confirm-first rule.
+            "mspbotsagent_rollback_agent likewise never rolls back a switched-on agent on the "
+            "first call: it returns the change list and a confirmation value; the agent is "
+            "rolled back only after the person has seen the list and confirmed; "
             "mspbotsagent_list_connections/list_skills show what the tenant has connected and "
             "which skills exist, and mspbotsagent_validate_agent checks a package before upload "
             "without creating anything; "
@@ -233,6 +237,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         triggers,
         twilio_tenant_config,
         usage,
+        watches,
     )
 
     connectors.register(registrar, client_factory)
@@ -248,6 +253,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     # tools/skills.py; uncomment this line and the `skills` import above to re-expose it.
     # skills.register(registrar, client_factory)
     usage.register(registrar, client_factory)
+    watches.register(registrar, client_factory)
     runs.register(registrar, client_factory)
     schedule.register(registrar, client_factory, get_caller_from_context)
     teams_channel.register(registrar, client_factory, get_caller_from_context)

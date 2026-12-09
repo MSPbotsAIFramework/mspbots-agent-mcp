@@ -46,6 +46,7 @@ These are all the tools the connector offers today.
 | Tool | What it does |
 |---|---|
 | `mspbotsagent_archive_agent` | Archive a switched-off agent: it disappears from the agent lists. |
+| `mspbotsagent_cancel_watch` | Cancel a watch so it will not wake the agent. |
 | `mspbotsagent_clear_sop_section` | Permanently delete the data of one whole SOP Author module. |
 | `mspbotsagent_delete_trigger` | Stop and remove a trigger for good. |
 | `mspbotsagent_get_agent` | Read one agent's full definition. |
@@ -65,14 +66,17 @@ These are all the tools the connector offers today.
 | `mspbotsagent_get_usage_overview` | Read the workspace usage report: spend, runs, agents and a per-agent breakdown. |
 | `mspbotsagent_list_agents` | List the agents of your workspace. |
 | `mspbotsagent_list_connections` | List the apps your workspace has connected. |
-| `mspbotsagent_list_connector_tools` | Read the on and off switch of each tool of one connector for one agent. |
+| `mspbotsagent_list_connector_tools` | Read the on and off switch of each tool of one connector for one agent. The reply is short; ask for one tool's schema by name. |
 | `mspbotsagent_list_runs` | List recent runs of one agent or of the whole workspace, newest first. |
 | `mspbotsagent_list_skills` | List the skills available to agents in your workspace. |
 | `mspbotsagent_list_sops` | List the SOPs, the procedures your agents follow. |
 | `mspbotsagent_list_triggers` | List what is set up to run an agent automatically. |
 | `mspbotsagent_list_versions` | List an agent's versions, newest first, with who changed what and when. |
+| `mspbotsagent_list_watches` | List what an agent is waiting for, with when each watch ends and whether it is still open. |
 | `mspbotsagent_propose_notification_recipients` | Propose who gets an agent's approval e-mails or failure alerts; nothing changes until the owner confirms. |
+| `mspbotsagent_push_watch` | Have the agent end a run now and be woken later, when a reply, a read-only check or a deadline answers what it is waiting for. |
 | `mspbotsagent_rollback_agent` | Restore an earlier version as the agent's live configuration. |
+| `mspbotsagent_run_trigger` | Start one run after a person switches the agent on in Agent Hub; turns on only a paused manual trigger. |
 | `schedule_resume` | Pause a run until a time, then continue it in the same run. |
 | `mspbotsagent_set_agent_twilio_tenant_config` | Set or clear workspace-level Twilio channel settings for an agent. |
 | `mspbotsagent_set_connector_tools` | Turn a connector's tools on or off for one agent. |

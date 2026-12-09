@@ -12,12 +12,13 @@ before a request goes out, and surface the NO_TOKEN path.
 import json
 
 import pytest
+from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
 from mspbots_agent_mcp.tools.agents import register
 
 
-class _StubClient:
+class _StubClient(LinkMixin):
     def __init__(self, get_response=None, post_response=None):
         self._get_response = get_response
         self._post_response = post_response
@@ -154,6 +155,7 @@ async def test_get_agent_projects_full_definition():
     payload = await _call(client, "mspbotsagent_get_agent", {"agent_id": "agt_01HX0001"})
 
     assert payload == {
+        "url": "https://int.example.test/apps/mb-platform-agent/next/agent/agt_01HX0001",
         "id": "agt_01HX0001",
         "name": "Onboarding Agent",
         "description": "Handles new client intake",
@@ -236,6 +238,7 @@ async def test_upload_agent_minimal_definition_succeeds_and_projects_response():
     )
 
     assert payload == {
+        "url": "https://int.example.test/apps/mb-platform-agent/next/agent/agt_new01",
         "id": "agt_new01",
         "name": "qa-PRD-22084-upload-1",
         "description": "",

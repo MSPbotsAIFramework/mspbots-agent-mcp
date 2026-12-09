@@ -59,9 +59,12 @@ EXPECTED_TOOLS = {
     "mspbotsagent_upsert_trigger": (set(), set()),
     "mspbotsagent_delete_trigger": ({"task_id"}, {"destructiveHint"}),
     "mspbotsagent_get_trigger_catalog": (set(), {"readOnlyHint"}),
-    # run_trigger — temporarily not registered in triggers.py, so not externally
-    # visible. Restore this entry together with the @mcp.tool decorator.
-    # "mspbotsagent_run_trigger": ({"task_id"}, set()),
+    "mspbotsagent_run_trigger": ({"task_id"}, set()),
+    # watches (PRD-22433): the agent says what it waits for and ends; the platform
+    # checks it with no model call and wakes the agent. Push can create, so no hints.
+    "mspbotsagent_push_watch": ({"agent_id", "key", "instructions", "sources"}, set()),
+    "mspbotsagent_list_watches": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_cancel_watch": ({"watch_id"}, {"destructiveHint"}),
     # agent policy: permissions / evaluation / approval
     "mspbotsagent_get_agent_permissions": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),
@@ -70,7 +73,8 @@ EXPECTED_TOOLS = {
     # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
     "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint"}),
     "mspbotsagent_list_versions": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_rollback_agent": ({"agent_id", "version"}, {"destructiveHint", "idempotentHint"}),
+    # PRD-22712: version is optional on the confirming call (agent_id + confirmation).
+    "mspbotsagent_rollback_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_archive_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_approval": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_approval": ({"agent_id", "rules"}, {"idempotentHint"}),
@@ -192,6 +196,13 @@ async def test_tools_list_snapshot():
         # client that reads neither either duplicates agents or waits for one to
         # run that never will.
         "mspbotsagent_upload_agent",
+        # PRD-22710: the full-definition field list plus the shared page-link sentence.
+        "mspbotsagent_get_agent",
+        # PRD-22433: the three source kinds (event / read-only query / time), the four
+        # per-outcome instructions, and the same-key-replaces rule are each load-bearing
+        # for calling it correctly -- an agent that reads none of them pushes a watch with
+        # no way to be answered, or piles up duplicates. Same justification as upsert_trigger.
+        "mspbotsagent_push_watch",
     }
     # Collected, not asserted one at a time: a bare `assert` inside the loop
     # stops at the first offender and hides the rest, which is how this budget
@@ -542,3 +553,25 @@ async def test_update_agent_has_no_active_parameter():
     assert _update_agent_problem({"toolCallLimit": 30, "allowReply": True}, None) is None
     assert _update_agent_problem(None, [{"ref": "s", "enabled": False}]) is None
     assert _update_agent_problem(None, [{"ref": "s"}])
+
+
+@pytest.mark.asyncio
+async def test_prd22711_one_connector_default_sentence_in_three_descriptions_and_readme():
+    """PRD-22711 AC6: upload_agent, list_connector_tools and set_connector_tools state the same
+    default, the README says it word for word, and the old "records only the exceptions" is gone."""
+    from pathlib import Path
+
+    from mspbots_agent_mcp.tools._common import CONNECTOR_TOOLS_DEFAULT_SENTENCE
+
+    tools = {t.name: t for t in await create_mcp_server(Settings()).list_tools()}
+    for name in (
+        "mspbotsagent_upload_agent",
+        "mspbotsagent_list_connector_tools",
+        "mspbotsagent_set_connector_tools",
+    ):
+        description = tools[name].description or ""
+        assert CONNECTOR_TOOLS_DEFAULT_SENTENCE in description, name
+        assert "only exceptions are recorded" not in description, name
+    readme = " ".join((Path(__file__).resolve().parents[1] / "README.md").read_text().split())
+    assert CONNECTOR_TOOLS_DEFAULT_SENTENCE in readme
+    assert "records only the exceptions" not in readme
