@@ -121,6 +121,7 @@ tool argument.
 | `mspbotsagent_get_connectors` | List every connector on the current tenant, returning each one's name, whether it is installed, and its connection status | none |
 | `mspbotsagent_list_connector_tools` | List one connector's tools **with their per-agent on/off switch state** (`enabled`); short by default, schemas on request | `agent_id`, `capability_id`, optional `include_schema`, `tool` |
 | `mspbotsagent_set_connector_tools` | Switch a connector's tools on/off for one agent (single or batch) | `agent_id`, `capability_id`, `tools[]`, `enabled` |
+| `mspbotsagent_try_connector_tool` | Call ONE read-only tool of a connector the agent uses, with the agent's own credentials and switches; result cut at 20000 characters (`truncated`); no run, no run credits, works on a switched-off agent | `agent_id`, `capability_id`, `tool`, optional `arguments` |
 | `mspbotsagent_list_connections` | List the tenant's installed apps with the key an agent package uses (`package_name`), connection health and each app's tool names; read-only, no credentials or URLs | `connector` (optional filter) |
 
 `mspbotsagent_get_connectors` is **tenant-scoped**: it takes no `agent_id` and
