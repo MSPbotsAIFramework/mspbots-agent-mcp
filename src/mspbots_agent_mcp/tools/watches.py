@@ -34,7 +34,11 @@ def watch_body(**fields) -> dict:
     return {k: v for k, v in fields.items() if v is not None}
 
 
-def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
+def register(
+    mcp: FastMCP,
+    client_factory: Callable[[], AgentClient | None],
+    run_ids_factory: Callable[[], tuple[str | None, str | None] | None] = lambda: None,
+) -> None:
 
     @mcp.tool()
     async def mspbotsagent_push_watch(
@@ -72,6 +76,15 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 "the query catches what the webhook missed."
             ),
         ],
+        waiting_for: Annotated[
+            str | None,
+            Field(
+                max_length=200,
+                description="One short sentence for a person saying what the run waits for, "
+                "without the deadline, e.g. \"the client's reply about the MFA phone number\". "
+                "Shown on the Watches list and the run page.",
+            ),
+        ] = None,
         subject: Annotated[
             dict | None,
             Field(
@@ -101,7 +114,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         ] = None,
         thread_id: Annotated[
             str | None,
-            Field(description="The current run's thread. Needed for wake_mode 'resume'; also sets who the woken run belongs to."),
+            Field(description="Only for callers outside an agent run. Inside a run the platform fills the run's own thread and ignores this value."),
         ] = None,
     ) -> str:
         """Wait for something, without the agent polling with the model.
@@ -134,6 +147,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             key=key,
             instructions=instructions,
             sources=sources,
+            waiting_for=waiting_for,
             subject=subject,
             no_longer_applies=no_longer_applies,
             max_length_hours=max_length_hours,
@@ -141,6 +155,13 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             wake_mode=wake_mode,
             thread_id=thread_id,
         )
+        # PRD-22433: inside a run, the run's own thread and run ids come from the trusted
+        # headers agentos sets, never from the model, so a watch cannot be linked to another run.
+        run_thread_id, run_id = run_ids_factory() or (None, None)
+        if run_thread_id:
+            body["thread_id"] = run_thread_id
+        if run_id:
+            body["run_id"] = run_id
         try:
             result = await client.post("/api/watches", body)
             return dump_json(result)
@@ -193,6 +214,37 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return NO_TOKEN
         try:
             result = await client.delete(f"/api/watches/{watch_id}")
+            return dump_json(result)
+        except AgentError as e:
+            return e.to_envelope()
+
+    @mcp.tool()
+    async def mspbotsagent_send_standard_event(
+        integration: Annotated[str, Field(description="Integration of the event type, e.g. 'rewst'.")],
+        event: Annotated[str, Field(description="Event key of the type, e.g. 'order.fulfilled'.")],
+        data: Annotated[dict | None, Field(description="Event payload, mapped by the type's field map.")] = None,
+        id: Annotated[str | None, Field(description="Change id; the same id is not delivered twice. Generated if omitted.")] = None,
+        external_id: Annotated[str | None, Field(description="Id of the record the event is about.")] = None,
+        occurred_at: Annotated[str | None, Field(description="When it happened, ISO 8601. Now if omitted.")] = None,
+    ) -> str:
+        """Send one event of an approved standard-post event type to the platform.
+
+        Use when a system with no webhook of its own should wake watches or triggers: the
+        type must already be tested and approved by a platform admin. A watch or trigger
+        on the same type then fires. The event lands in the caller's own tenant.
+
+        Returns 202 with event_id; a refusal (404 unknown type, 422 not approved or bad
+        body) is relayed unchanged.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        body = watch_body(
+            integration=integration, event=event, data=data, id=id,
+            external_id=external_id, occurred_at=occurred_at,
+        )
+        try:
+            result = await client.post("/api/events/standard", body)
             return dump_json(result)
         except AgentError as e:
             return e.to_envelope()
