@@ -78,6 +78,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_rollback_agent` | Restore an earlier version as the agent's live configuration. |
 | `mspbotsagent_run_trigger` | Start one run after a person switches the agent on in Agent Hub; turns on only a paused manual trigger. |
 | `schedule_resume` | Pause a run until a time, then continue it in the same run. |
+| `mspbotsagent_send_standard_event` | Send one event of an approved event type, so a watch or trigger waiting on it fires. |
 | `mspbotsagent_set_agent_twilio_tenant_config` | Set or clear workspace-level Twilio channel settings for an agent. |
 | `mspbotsagent_set_connector_tools` | Turn a connector's tools on or off for one agent. |
 | `mspbotsagent_try_connector_tool` | Try one read-only tool of a connector the agent uses and see its result, before the agent runs. |

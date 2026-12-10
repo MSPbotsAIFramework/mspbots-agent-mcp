@@ -70,6 +70,7 @@ EXPECTED_TOOLS = {
     "mspbotsagent_push_watch": ({"agent_id", "key", "instructions", "sources"}, set()),
     "mspbotsagent_list_watches": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_cancel_watch": ({"watch_id"}, {"destructiveHint"}),
+    "mspbotsagent_send_standard_event": ({"integration", "event"}, set()),
     # agent policy: permissions / evaluation / approval
     "mspbotsagent_get_agent_permissions": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),
