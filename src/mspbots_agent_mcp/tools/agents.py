@@ -461,26 +461,33 @@ def _part_lines(n: int, part: dict) -> list[str]:
         return [f"{n}. Setting {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
     if kind == "skill":
         return [f"{n}. Skill {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    if kind == "file":
+        # PRD-22712: a rollback also restores package files (subagents, client notes, skill files).
+        return [f"{n}. File {part.get('key')}"] + _instruction_lines(part.get("before"), part.get("after"))
     label = str(kind or "change").capitalize()
     return [f"{n}. {label}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
 
 
-def _render_change_list(data: dict, agent_id: str) -> str:
+def _render_change_list(data: dict, agent_id: str, tool: str = "mspbotsagent_update_agent") -> str:
     """The platform's preview answer as plain text: what would change and, for a
-    switched-on agent, the confirmation value and what Claude must do next."""
+    switched-on agent, the confirmation value and what Claude must do next.
+    PRD-22712: shared by update_agent and rollback_agent (`tool` names the one to call again)."""
     name = data.get("name") or agent_id
     state = "switched on" if data.get("active") else "switched off"
     parts = [p for p in data.get("parts") or [] if isinstance(p, dict)]
     confirmation = data.get("confirmation") if isinstance(data.get("confirmation"), dict) else None
+    subject = "rollback" if data.get("targetVersion") is not None else "change"
     if data.get("dryRun"):
         head = ["DRY RUN: nothing was changed.", f'Agent: "{name}" ({state}).']
     elif confirmation:
         head = [
             f'NOT CHANGED YET: "{name}" is switched on.',
-            "This change waits for the person's confirmation.",
+            f"This {subject} waits for the person's confirmation.",
         ]
     else:
         head = [f'Agent: "{name}" ({state}).']
+    if data.get("targetVersion") is not None:
+        head.append(f"Rollback to version {data['targetVersion']}.")
     if not parts:
         return "\n".join(head + ["Nothing would change: the agent already has these values."])
     lines = head + ["", f"Changes ({len(parts)}):"]
@@ -491,10 +498,10 @@ def _render_change_list(data: dict, agent_id: str) -> str:
         until = str(confirmation.get("expiresAt") or "")[11:16]
         lines += [
             "",
-            f"Confirmation value: {value} (one use, this agent and this change only, valid until {until} UTC)",
+            f"Confirmation value: {value} (one use, this agent and this {subject} only, valid until {until} UTC)",
             "",
             "Show this change list to the person and ask whether to apply it. Only if they say yes,",
-            f'call mspbotsagent_update_agent again with agent_id and confirmation="{value}".',
+            f'call {tool} again with agent_id and confirmation="{value}".',
         ]
     return "\n".join(lines)
 
@@ -1594,41 +1601,90 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     async def mspbotsagent_rollback_agent(
         agent_id: Annotated[str, Field(description="Agent to roll back.")],
         version: Annotated[
-            int,
-            Field(ge=1, description="Version number to restore, from mspbotsagent_list_versions."),
-        ],
+            int | None,
+            Field(
+                ge=1,
+                description=(
+                    "Version number to restore, from mspbotsagent_list_versions. Required "
+                    "on the first call; optional with confirmation."
+                ),
+            ),
+        ] = None,
+        dry_run: Annotated[
+            bool,
+            Field(description="True: only return the list of changes, for any agent; nothing is written."),
+        ] = False,
+        confirmation: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "The one-time confirmation value from the first call on a switched-on "
+                    "agent. Send it only after the person has seen the change list and said "
+                    "yes; agent_id and confirmation alone are enough."
+                )
+            ),
+        ] = None,
     ) -> str:
         """Restore an earlier version as the agent's LIVE configuration.
 
-        WRITE TOOL. Replaces the current instructions, settings and skills with that
-        version's, recorded as a new version naming the person. Owners and the dev
-        role only. The agent stays switched on or off, and a run in progress is not
-        stopped. Use mspbotsagent_update_agent for other changes.
+        If the agent is switched on, the first call changes nothing: it returns the
+        list of changes and a one-time confirmation value. Show that list to the person
+        and ask whether to roll back; only after they say yes, call again with agent_id
+        and confirmation. A switched-off agent is rolled back at once. dry_run=true
+        only previews.
+
+        WRITE TOOL. Recorded as a new version naming the person. A value works once,
+        for 10 minutes.
         """
         client = client_factory()
         if client is None:
             return NO_TOKEN
+        value = (confirmation or "").strip()
+        if version is None and not value:
+            return error_envelope(
+                "invalid_argument",
+                "Provide version (or confirmation from an earlier call).",
+                False,
+            )
+        if dry_run and value:
+            return error_envelope(
+                "invalid_argument",
+                "dry_run and confirmation cannot be combined: dry_run only previews.",
+                False,
+            )
+        # PRD-22712: confirmFirst makes the platform ask first on a switched-on agent (the same
+        # store and checks as update_agent). Without a version, the second call applies the
+        # previewed target ("confirmed" in the path).
+        body: dict = {"confirmFirst": True, "mode": "preview" if dry_run else "apply"}
+        if value:
+            body["confirmation"] = value
+        ref = version if version is not None else "confirmed"
         try:
-            reply = await client.post(f"/api/agents/{agent_id}/versions/{version}/restore", {})
+            reply = await client.post(f"/api/agents/{agent_id}/versions/{ref}/restore", body)
         except AgentError as e:
             return e.to_envelope()
         failure = _platform_failure(reply)
         if failure:
             return failure
         data = (reply or {}).get("data") or {}
+        if data.get("applied") is False:
+            text = _render_change_list(data, agent_id, "mspbotsagent_rollback_agent")
+            return f"{text}\nAgent page: {client.agent_url(agent_id)}"
         changed = bool(data.get("changed"))
+        restored = (data.get("from") or {}).get("version") or version
         previous = (data.get("previous") or {}).get("version")
         new_version = data.get("version") if changed else None
         message = (
-            f"Agent configuration is now equal to version {version}; "
+            f"Agent configuration is now equal to version {restored}; "
             f"recorded as version {new_version}."
             if changed
-            else f"Agent already holds the content of version {version}; nothing was written."
+            else f"Agent already holds the content of version {restored}; nothing was written."
         )
         return dump_json(
             {
                 "changed": changed,
-                "restored_version": version,
+                "confirmed": bool(data.get("confirmed")),
+                "restored_version": restored,
                 "previous_version": previous,
                 "new_version": new_version,
                 "message": message,

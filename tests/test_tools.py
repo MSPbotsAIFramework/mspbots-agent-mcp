@@ -78,7 +78,8 @@ EXPECTED_TOOLS = {
     # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
     "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint"}),
     "mspbotsagent_list_versions": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_rollback_agent": ({"agent_id", "version"}, {"destructiveHint", "idempotentHint"}),
+    # PRD-22712: version is optional on the confirming call (agent_id + confirmation).
+    "mspbotsagent_rollback_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_archive_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_approval": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_approval": ({"agent_id", "rules"}, {"idempotentHint"}),
