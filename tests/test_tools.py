@@ -33,6 +33,11 @@ EXPECTED_TOOLS = {
         {"agent_id", "capability_id", "tools", "enabled"},
         {"idempotentHint"},
     ),
+    # PRD-22718: calls one read-only connector tool through the agent's own connection
+    "mspbotsagent_try_connector_tool": (
+        {"agent_id", "capability_id", "tool"},
+        {"readOnlyHint"},
+    ),
     # usage (PRD-18216)
     "mspbotsagent_get_usage_overview": (set(), {"readOnlyHint"}),
     "mspbotsagent_list_runs": (set(), {"readOnlyHint"}),
@@ -65,6 +70,7 @@ EXPECTED_TOOLS = {
     "mspbotsagent_push_watch": ({"agent_id", "key", "instructions", "sources"}, set()),
     "mspbotsagent_list_watches": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_cancel_watch": ({"watch_id"}, {"destructiveHint"}),
+    "mspbotsagent_send_standard_event": ({"integration", "event"}, set()),
     # agent policy: permissions / evaluation / approval
     "mspbotsagent_get_agent_permissions": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),
@@ -73,7 +79,8 @@ EXPECTED_TOOLS = {
     # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
     "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint"}),
     "mspbotsagent_list_versions": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_rollback_agent": ({"agent_id", "version"}, {"destructiveHint", "idempotentHint"}),
+    # PRD-22712: version is optional on the confirming call (agent_id + confirmation).
+    "mspbotsagent_rollback_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_archive_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_approval": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_approval": ({"agent_id", "rules"}, {"idempotentHint"}),
