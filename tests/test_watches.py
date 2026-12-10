@@ -45,6 +45,7 @@ async def test_tools_are_registered_with_the_right_hints():
         "mspbotsagent_push_watch",
         "mspbotsagent_list_watches",
         "mspbotsagent_cancel_watch",
+        "mspbotsagent_send_standard_event",
     }
     assert tools["mspbotsagent_list_watches"].annotations.readOnlyHint is True
     assert tools["mspbotsagent_cancel_watch"].annotations.destructiveHint is True
@@ -120,3 +121,92 @@ async def test_cancel_deletes_by_id():
 async def test_no_token_envelope_when_unconfigured(tool, args):
     result = await call(None, tool, args)
     assert result["error"]["code"] == "not_configured"
+
+
+async def call_with_ids(client, tool, args, ids):
+    mcp = FastMCP("test")
+    register(mcp, lambda: client, lambda: ids)
+    result = await mcp.call_tool(tool, args)
+    return json.loads(result[0][0].text)
+
+
+PUSH_ARGS = {"agent_id": "a", "key": "k", "instructions": {"answered": "x"}, "sources": {"at": {"after_hours": 1}}}
+
+
+@pytest.mark.asyncio
+async def test_push_passes_waiting_for():
+    client = FakeClient({"success": True})
+    await call(client, "mspbotsagent_push_watch", {**PUSH_ARGS, "waiting_for": "the client's reply"})
+    assert client.posts[0][1]["waiting_for"] == "the client's reply"
+    client2 = FakeClient({"success": True})
+    await call(client2, "mspbotsagent_push_watch", PUSH_ARGS)
+    assert "waiting_for" not in client2.posts[0][1]
+
+
+@pytest.mark.asyncio
+async def test_run_ids_from_headers_win_over_model_value():
+    client = FakeClient({"success": True})
+    await call_with_ids(client, "mspbotsagent_push_watch", {**PUSH_ARGS, "thread_id": "other"}, ("th_run", "run_1"))
+    body = client.posts[0][1]
+    assert body["thread_id"] == "th_run"
+    assert body["run_id"] == "run_1"
+
+
+@pytest.mark.asyncio
+async def test_no_run_headers_adds_nothing_and_keeps_model_thread():
+    client = FakeClient({"success": True})
+    await call_with_ids(client, "mspbotsagent_push_watch", {**PUSH_ARGS, "thread_id": "mine"}, None)
+    body = client.posts[0][1]
+    assert body["thread_id"] == "mine"
+    assert "run_id" not in body
+    client2 = FakeClient({"success": True})
+    await call_with_ids(client2, "mspbotsagent_push_watch", PUSH_ARGS, (None, "run_2"))
+    assert client2.posts[0][1]["run_id"] == "run_2"
+    assert "thread_id" not in client2.posts[0][1]
+
+
+@pytest.mark.asyncio
+async def test_send_standard_event_posts_body_and_relays_reply():
+    reply = {"success": True, "data": {"event_id": "e1"}}
+    client = FakeClient(reply)
+    args = {"integration": "rewst", "event": "order.fulfilled", "data": {"a": 1}, "id": "e1", "external_id": "x", "occurred_at": "2026-12-10T00:00:00Z"}
+    assert await call(client, "mspbotsagent_send_standard_event", args) == reply
+    assert client.posts == [("/api/events/standard", args)]
+    client2 = FakeClient({"success": False, "error": "not approved"})
+    await call(client2, "mspbotsagent_send_standard_event", {"integration": "rewst", "event": "e"})
+    assert client2.posts == [("/api/events/standard", {"integration": "rewst", "event": "e"})]
+
+
+def test_run_id_header_reaches_context_and_absence_is_not_401():
+    import asyncio
+
+    from mspbots_agent_mcp.config import Settings
+    from mspbots_agent_mcp.server import GatewayTokenMiddleware, get_run_ids_from_context
+
+    def run(extra):
+        seen, sent = {}, []
+
+        async def app(scope, receive, send):
+            seen["ids"] = get_run_ids_from_context()
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+        async def go():
+            scope = {"type": "http", "path": "/mcp", "headers": [
+                (b"x-api-key", b"tok"), (b"x-msp-tenant-id", b"ten"),
+                (b"x-msp-host", b"https://agent.mspbots.ai"), *extra]}
+
+            async def receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(m):
+                sent.append(m)
+
+            await GatewayTokenMiddleware(app, Settings())(scope, receive, send)
+
+        asyncio.run(go())
+        return seen["ids"], sent[0]["status"]
+
+    assert run([(b"x-channel-thread-id", b"t1"), (b"x-channel-run-id", b"r1")]) == (("t1", "r1"), 200)
+    assert run([]) == (None, 200)
+    assert get_run_ids_from_context() is None

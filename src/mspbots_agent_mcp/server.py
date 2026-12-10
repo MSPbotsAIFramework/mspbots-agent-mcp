@@ -34,6 +34,14 @@ _caller_var: contextvars.ContextVar[tuple[str, str] | None] = contextvars.Contex
 )
 
 
+# PRD-22433: (thread_id, run_id) of the calling run, from X-Channel-Thread-Id / X-Channel-Run-Id
+# (set by mb-platform-agentos). Either may be None; a caller with neither is never refused. Only
+# mspbotsagent_push_watch reads it, to link a watch to the run that pushed it from a trusted source.
+_run_ids_var: contextvars.ContextVar[tuple[str | None, str | None] | None] = contextvars.ContextVar(
+    "mspbots_agent_run_ids", default=None
+)
+
+
 # PRD-22560: the person the Connector signed in, from the hub's x-user-id header. Optional --
 # absent means "no person" (the tenant key acts as before), never a 401. Forwarded to the Agent
 # API as X-Acting-User-Id, which honours it only on the tenant key and runs the call as that person.
@@ -45,6 +53,11 @@ _acting_user_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 def get_caller_from_context() -> tuple[str, str] | None:
     """(thread_id, agent_id) of the calling run, or None when either header is missing."""
     return _caller_var.get()
+
+
+def get_run_ids_from_context() -> tuple[str | None, str | None] | None:
+    """(thread_id, run_id) of the calling run (either may be None), or None when neither header came."""
+    return _run_ids_var.get()
 
 
 def get_client_from_context(settings: Settings) -> AgentClient | None:
@@ -97,6 +110,7 @@ class GatewayTokenMiddleware:
         # PRD-22270: optional too -- a caller without them is never 401'd.
         thread_id = request.headers.get("x-channel-thread-id")
         agent_id = request.headers.get("x-channel-agent-id")
+        run_id = request.headers.get("x-channel-run-id")
         acting_user_id = (request.headers.get("x-user-id") or "").strip()
         if not token or not tenant_id or not host:
             response = JSONResponse(
@@ -117,10 +131,12 @@ class GatewayTokenMiddleware:
 
         ctx_token = _gateway_creds_var.set((token, host, tenant_id, run_origin))
         caller_token = _caller_var.set((thread_id, agent_id) if thread_id and agent_id else None)
+        run_ids_token = _run_ids_var.set((thread_id, run_id) if thread_id or run_id else None)
         acting_token = _acting_user_var.set(acting_user_id or None)
         try:
             await self.app(scope, receive, send)
         finally:
+            _run_ids_var.reset(run_ids_token)
             _acting_user_var.reset(acting_token)
             _caller_var.reset(caller_token)
             _gateway_creds_var.reset(ctx_token)
@@ -253,7 +269,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     # tools/skills.py; uncomment this line and the `skills` import above to re-expose it.
     # skills.register(registrar, client_factory)
     usage.register(registrar, client_factory)
-    watches.register(registrar, client_factory)
+    watches.register(registrar, client_factory, get_run_ids_from_context)
     runs.register(registrar, client_factory)
     schedule.register(registrar, client_factory, get_caller_from_context)
     teams_channel.register(registrar, client_factory, get_caller_from_context)
