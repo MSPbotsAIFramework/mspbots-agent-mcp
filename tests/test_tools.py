@@ -33,6 +33,11 @@ EXPECTED_TOOLS = {
         {"agent_id", "capability_id", "tools", "enabled"},
         {"idempotentHint"},
     ),
+    # PRD-22718: calls one read-only connector tool through the agent's own connection
+    "mspbotsagent_try_connector_tool": (
+        {"agent_id", "capability_id", "tool"},
+        {"readOnlyHint"},
+    ),
     # usage (PRD-18216)
     "mspbotsagent_get_usage_overview": (set(), {"readOnlyHint"}),
     "mspbotsagent_list_runs": (set(), {"readOnlyHint"}),
