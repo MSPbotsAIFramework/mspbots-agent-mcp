@@ -7,6 +7,7 @@ from pydantic import Field
 
 from .._json import dump_json
 from ..api_client import AgentClient, AgentError
+from ._annotations import WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._common import NO_TOKEN
 
 # GET/PATCH /api/agents/:id/twilio/tenant-config — the tenant-customizable
@@ -57,7 +58,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_set_agent_twilio_tenant_config(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         enabled: Annotated[
@@ -184,6 +185,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         system defaults were seeded alongside your keys; `twilio` is the
         full saved view (secrets masked as has_*). Do not call this twice
         concurrently for the same agent.
+        Write tool: changes the agent's Twilio channel settings; takes effect at once.
         """
         client = client_factory()
         if client is None:

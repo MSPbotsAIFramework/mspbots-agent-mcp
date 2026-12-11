@@ -488,6 +488,77 @@ empty reply:
 > 4xx/5xx, so this tool checks the `success` field explicitly to avoid reading a failure
 > as "succeeded but said nothing".
 
+### Tool classes
+
+Every tool is classified as `Read` (`readOnlyHint: true`), `Write (additive)`
+(`readOnlyHint: false`, `destructiveHint: false`: creates or records something new, overwrites
+nothing) or `Write (destructive)` (`readOnlyHint: false`, `destructiveHint: true`: overwrites,
+removes or starts real runs). MCP clients use these hints to ask the person before a write.
+A new tool must be added here with its class; `tests/test_tool_annotations.py` fails
+otherwise. `Listed: no` tools are not registered today and keep their class for the day they are.
+
+| Tool | Class | Listed |
+|---|---|---|
+| `mspbotsagent_archive_agent` | Write (destructive) | yes |
+| `mspbotsagent_cancel_watch` | Write (destructive) | yes |
+| `mspbotsagent_chat_with_sop` | Write (destructive) | no |
+| `mspbotsagent_clear_sop_section` | Write (destructive) | yes |
+| `mspbotsagent_create_agent_skill` | Write (additive) | no |
+| `mspbotsagent_delete_agent_skill` | Write (destructive) | no |
+| `mspbotsagent_delete_trigger` | Write (destructive) | yes |
+| `mspbotsagent_get_agent` | Read | yes |
+| `mspbotsagent_get_agent_approval` | Read | yes |
+| `mspbotsagent_get_agent_evaluation` | Read | yes |
+| `mspbotsagent_get_agent_permissions` | Read | yes |
+| `mspbotsagent_get_agent_twilio_tenant_config` | Read | yes |
+| `mspbotsagent_get_connectors` | Read | yes |
+| `mspbotsagent_get_notification_recipients` | Read | yes |
+| `mspbotsagent_get_run` | Read | yes |
+| `mspbotsagent_get_sop_data_sources` | Read | yes |
+| `mspbotsagent_get_sop_name` | Read | yes |
+| `mspbotsagent_get_sop_procedure` | Read | no |
+| `mspbotsagent_get_sop_purpose` | Read | yes |
+| `mspbotsagent_get_sop_section_visibility` | Read | yes |
+| `mspbotsagent_get_sop_source` | Read | yes |
+| `mspbotsagent_get_trigger_catalog` | Read | yes |
+| `mspbotsagent_get_usage_overview` | Read | yes |
+| `mspbotsagent_list_agent_skills` | Read | no |
+| `mspbotsagent_list_agents` | Read | yes |
+| `mspbotsagent_list_connections` | Read | yes |
+| `mspbotsagent_list_connector_tools` | Read | yes |
+| `mspbotsagent_list_runs` | Read | yes |
+| `mspbotsagent_list_skills` | Read | yes |
+| `mspbotsagent_list_sops` | Read | yes |
+| `mspbotsagent_list_triggers` | Read | yes |
+| `mspbotsagent_list_versions` | Read | yes |
+| `mspbotsagent_list_watches` | Read | yes |
+| `mspbotsagent_propose_notification_recipients` | Write (additive) | yes |
+| `mspbotsagent_push_watch` | Write (destructive) | yes |
+| `mspbotsagent_rollback_agent` | Write (destructive) | yes |
+| `mspbotsagent_run_trigger` | Write (destructive) | yes |
+| `mspbotsagent_send_standard_event` | Write (destructive) | yes |
+| `mspbotsagent_set_agent_skill_enabled` | Write (destructive) | no |
+| `mspbotsagent_set_agent_twilio_tenant_config` | Write (destructive) | yes |
+| `mspbotsagent_set_connector_tools` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_data_sources` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_name` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_procedure` | Write (destructive) | no |
+| `mspbotsagent_set_sop_purpose` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_section_visibility` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_source` | Write (destructive) | yes |
+| `mspbotsagent_teams_channel_preview` | Read | yes |
+| `mspbotsagent_teams_channel_send` | Write (additive) | yes |
+| `mspbotsagent_try_connector_tool` | Read | yes |
+| `mspbotsagent_update_agent` | Write (destructive) | yes |
+| `mspbotsagent_update_agent_skill_files` | Write (destructive) | no |
+| `mspbotsagent_upload_agent` | Write (additive) | yes |
+| `mspbotsagent_upsert_agent_approval` | Write (destructive) | yes |
+| `mspbotsagent_upsert_agent_evaluation` | Write (destructive) | yes |
+| `mspbotsagent_upsert_agent_permissions` | Write (destructive) | yes |
+| `mspbotsagent_upsert_trigger` | Write (destructive) | yes |
+| `mspbotsagent_validate_agent` | Read | yes |
+| `schedule_resume` | Write (additive) | yes |
+
 ## Quick Start
 
 ### Docker (recommended)
