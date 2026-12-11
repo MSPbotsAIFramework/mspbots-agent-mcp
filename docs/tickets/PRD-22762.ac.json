@@ -162,8 +162,8 @@
   ],
   "expect": "The first run passes; the second run fails naming the tool without readOnlyHint; the README table lists every registered tool with its class.",
   "priority": "P1",
-  "result": "untested",
-  "evidence": "Run by the developer in the dev leg; output recorded in the ticket doc self-test section.",
+  "result": "pass",
+  "evidence": "Local run 2026-12-11 on dev/PRD-22762: `uv run pytest -q` -> 311 passed, 8 skipped; tests/test_tool_annotations.py 5 passed. Removing the annotation of upsert_trigger (decorator back to bare @mcp.tool()) made test_every_listed_tool_has_read_only_hint and test_hints_match_readme_class fail; restored, suite green again. README '### Tool classes' lists all 51 listed tools (27 Read, 4 Write additive, 20 Write destructive) plus 8 unlisted tools.",
   "dw": "DW5"
  }
 ]
