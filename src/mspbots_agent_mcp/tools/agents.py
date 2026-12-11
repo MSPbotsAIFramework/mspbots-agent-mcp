@@ -94,6 +94,8 @@ _AGENT_DETAIL_FIELDS = (
     "toolCallLimit",
     "recursionLimit",
     "owners",
+    "createdBy",
+    "createdByLabel",
     "policyError",
 )
 
@@ -111,6 +113,7 @@ _AGENT_UPLOAD_RESPONSE_FIELDS = (
     "prompt",
     "status",
     "active",
+    "createdBy",
     "steps",
     "toolCallLimit",
     "recursionLimit",
@@ -1152,7 +1155,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     ) -> str:
         """Read one agent's full definition: name, description, model,
         prompt, permission, interrupt_on (as `interruptOn`), review, approval,
-        limits, status, active, owners, the selected `connectors`, the
+        limits, status, active, owners, who created it (`createdBy` id and
+        `createdByLabel` name), the selected `connectors`, the
         platform's always-on `system_connectors` (e.g. MSPbots Agent Platform)
         and `triggers` (all three null with `config_unavailable` true when the
         config read fails).
