@@ -7,6 +7,7 @@ from pydantic import Field
 
 from .._json import dump_json
 from ..api_client import AgentClient, AgentError
+from ._annotations import WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._common import NO_TOKEN
 
 # The "SOP author" resource holds an agent's standard-operating-procedure
@@ -60,7 +61,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_set_sop_name(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         value: Annotated[
@@ -72,6 +73,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Must be non-empty, at most 60 characters, and unique within the
         tenant (enforced server-side). Cannot be cleared. Do not call this
         twice concurrently for the same agent.
+        Write tool: renames the SOP draft; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -107,7 +109,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_set_sop_source(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         value: Annotated[
@@ -119,6 +121,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Use when the user restates or corrects what this SOP was originally
         asked to do. value is required so clearing (null) is always
         explicit. Do not call this twice concurrently for the same agent.
+        Write tool: sets or clears the SOP source request; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -149,7 +152,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_set_sop_purpose(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         value: Annotated[
@@ -168,6 +171,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         blocks on (not just documents), use
         mspbotsagent_upsert_agent_permissions instead. Accepts markdown. Do
         not call this twice concurrently for the same agent.
+        Write tool: changes the SOP purpose; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -233,7 +237,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_set_sop_data_sources(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         value: Annotated[
@@ -257,6 +261,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         this twice concurrently for the same agent.
 
         Read it back with mspbotsagent_get_sop_data_sources.
+        Write tool: changes the SOP data sources; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -295,7 +300,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    # @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))  # temporarily not exposed
+    # @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)  # temporarily not exposed
     async def mspbotsagent_set_sop_procedure(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         value: Annotated[str, Field(description="Procedure markdown.")],
@@ -348,7 +353,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_set_sop_section_visibility(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         permissions: Annotated[
@@ -377,6 +382,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         keep their current value. Calling with no arguments changes nothing
         and just returns the current state. Returns all four booleans after
         the change. Do not call this twice concurrently for the same agent.
+        Write tool: shows or hides SOP sections; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -404,7 +410,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     # credentials for a whole module — the same DELETE the app's own
     # trash-can button calls. See PRD-17514.
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_clear_sop_section(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         section: Annotated[
@@ -441,6 +447,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         instead — do not reach for this tool on "turn off Twilio" alone.
         Idempotent: clearing an already-empty module is a harmless no-op.
         Do not call concurrently with other writes to the same agent's SOP.
+        Write tool: deletes the section's data; takes effect at once.
         """
         client = client_factory()
         if client is None:

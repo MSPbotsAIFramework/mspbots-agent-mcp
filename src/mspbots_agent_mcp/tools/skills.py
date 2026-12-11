@@ -7,6 +7,7 @@ from pydantic import Field
 
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
+from ._annotations import WRITE, WRITE_DESTRUCTIVE, WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._common import NO_TOKEN
 
 # `files` items ("SkillFile") are assumed to be {"path": str, "content": str}
@@ -41,7 +42,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool()
+    @mcp.tool(annotations=WRITE)
     async def mspbotsagent_create_agent_skill(
         agent_id: Annotated[str, Field(description="Agent to create the skill for.")],
         name: Annotated[
@@ -64,6 +65,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         renewal emails". `files` must include exactly one SKILL.md — its
         frontmatter (name/description/trigger/allowed-tools) is parsed
         server-side.
+        Write tool: creates and installs a new skill on the agent; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -79,7 +81,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_update_agent_skill_files(
         agent_id: Annotated[str, Field(description="Owning agent.")],
         capability_id: Annotated[str, Field(description="Skill (capability) to update.")],
@@ -102,6 +104,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         skills works, e.g. "update its renewal-email skill to mention the
         new discount". Only works on a private skill owned by this agent —
         the server rejects org/mspbots skills.
+        Write tool: changes the skill and publishes a new version; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -119,7 +122,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_delete_agent_skill(
         agent_id: Annotated[str, Field(description="Owning agent.")],
         capability_id: Annotated[str, Field(description="Private skill to delete.")],
@@ -128,6 +131,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
         Soft-deletes and uninstalls it. Only works on a private skill owned
         by this agent — org/mspbots skills cannot be deleted this way.
+        Write tool: removes the skill from the agent; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -140,7 +144,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_set_agent_skill_enabled(
         agent_id: Annotated[str, Field(description="Agent to change.")],
         ref: Annotated[
@@ -161,6 +165,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         files are not changed and nothing is deleted. pending=true in the
         reply means the flag was saved but installing/uninstalling it in
         the runtime failed, so it is not in effect yet and will be retried.
+        Write tool: turns the skill on or off for the agent; takes effect at once.
         """
         client = client_factory()
         if client is None:
