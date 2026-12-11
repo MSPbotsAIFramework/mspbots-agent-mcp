@@ -31,7 +31,7 @@ EXPECTED_TOOLS = {
     ),
     "mspbotsagent_set_connector_tools": (
         {"agent_id", "capability_id", "tools", "enabled"},
-        {"idempotentHint"},
+        {"destructiveHint", "idempotentHint"},
     ),
     # PRD-22718: calls one read-only connector tool through the agent's own connection
     "mspbotsagent_try_connector_tool": (
@@ -61,21 +61,21 @@ EXPECTED_TOOLS = {
     ),
     # triggers
     "mspbotsagent_list_triggers": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_upsert_trigger": (set(), set()),
+    "mspbotsagent_upsert_trigger": (set(), {"destructiveHint"}),
     "mspbotsagent_delete_trigger": ({"task_id"}, {"destructiveHint"}),
     "mspbotsagent_get_trigger_catalog": (set(), {"readOnlyHint"}),
-    "mspbotsagent_run_trigger": ({"task_id"}, set()),
+    "mspbotsagent_run_trigger": ({"task_id"}, {"destructiveHint"}),
     # watches (PRD-22433): the agent says what it waits for and ends; the platform
     # checks it with no model call and wakes the agent. Push can create, so no hints.
-    "mspbotsagent_push_watch": ({"agent_id", "key", "instructions", "sources"}, set()),
+    "mspbotsagent_push_watch": ({"agent_id", "key", "instructions", "sources"}, {"destructiveHint"}),
     "mspbotsagent_list_watches": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_cancel_watch": ({"watch_id"}, {"destructiveHint"}),
-    "mspbotsagent_send_standard_event": ({"integration", "event"}, set()),
+    "mspbotsagent_send_standard_event": ({"integration", "event"}, {"destructiveHint"}),
     # agent policy: permissions / evaluation / approval
     "mspbotsagent_get_agent_permissions": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"idempotentHint"}),
+    "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_evaluation": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_upsert_agent_evaluation": ({"agent_id", "rules"}, {"idempotentHint"}),
+    "mspbotsagent_upsert_agent_evaluation": ({"agent_id", "rules"}, {"destructiveHint", "idempotentHint"}),
     # PRD-22577: not idempotent -- a repeated confirmed call is refused as already used.
     "mspbotsagent_update_agent": ({"agent_id"}, {"destructiveHint"}),
     "mspbotsagent_list_versions": ({"agent_id"}, {"readOnlyHint"}),
@@ -83,26 +83,26 @@ EXPECTED_TOOLS = {
     "mspbotsagent_rollback_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_archive_agent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_approval": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_upsert_agent_approval": ({"agent_id", "rules"}, {"idempotentHint"}),
+    "mspbotsagent_upsert_agent_approval": ({"agent_id", "rules"}, {"destructiveHint", "idempotentHint"}),
     # agent inventory: list / read / upload (PRD-22084)
     "mspbotsagent_list_agents": (set(), {"readOnlyHint"}),
     "mspbotsagent_get_agent": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upload_agent": ({"name", "model"}, set()),
     # SOP author
     "mspbotsagent_get_sop_name": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_set_sop_name": ({"agent_id", "value"}, {"idempotentHint"}),
+    "mspbotsagent_set_sop_name": ({"agent_id", "value"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_sop_source": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_set_sop_source": ({"agent_id", "value"}, {"idempotentHint"}),
+    "mspbotsagent_set_sop_source": ({"agent_id", "value"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_sop_purpose": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_set_sop_purpose": ({"agent_id", "value"}, {"idempotentHint"}),
+    "mspbotsagent_set_sop_purpose": ({"agent_id", "value"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_sop_data_sources": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_set_sop_data_sources": ({"agent_id", "value"}, {"idempotentHint"}),
+    "mspbotsagent_set_sop_data_sources": ({"agent_id", "value"}, {"destructiveHint", "idempotentHint"}),
     # procedure — temporarily not registered in sop_author.py, so not externally
     # visible. Restore these entries together with the two @mcp.tool decorators.
     # "mspbotsagent_get_sop_procedure": ({"agent_id"}, {"readOnlyHint"}),
     # "mspbotsagent_set_sop_procedure": ({"agent_id", "value"}, {"idempotentHint"}),
     "mspbotsagent_get_sop_section_visibility": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_set_sop_section_visibility": ({"agent_id"}, {"idempotentHint"}),
+    "mspbotsagent_set_sop_section_visibility": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_clear_sop_section": (
         {"agent_id", "section"},
         {"destructiveHint", "idempotentHint"},
@@ -115,7 +115,7 @@ EXPECTED_TOOLS = {
     # "mspbotsagent_chat_with_sop": ({"sop_id", "message"}, set()),
     # Twilio tenant config
     "mspbotsagent_get_agent_twilio_tenant_config": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_set_agent_twilio_tenant_config": ({"agent_id"}, {"idempotentHint"}),
+    "mspbotsagent_set_agent_twilio_tenant_config": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     # skills — temporarily not registered in server.py, so not externally visible.
     # Restore these entries together with the skills.register() call.
     # "mspbotsagent_list_agent_skills": ({"agent_id"}, {"readOnlyHint"}),
@@ -209,6 +209,15 @@ async def test_tools_list_snapshot():
         # for calling it correctly -- an agent that reads none of them pushes a watch with
         # no way to be answered, or piles up duplicates. Same justification as upsert_trigger.
         "mspbotsagent_push_watch",
+        # PRD-22762: each already sat at 495-496 characters of load-bearing usage rules
+        # (routing, replace-not-append, no concurrent calls); the required one-sentence
+        # "Write tool: ...; takes effect at once." notice pushes them past 500.
+        "mspbotsagent_set_connector_tools",
+        "mspbotsagent_upsert_agent_evaluation",
+        "mspbotsagent_upsert_agent_approval",
+        "mspbotsagent_set_sop_purpose",
+        "mspbotsagent_set_sop_data_sources",
+        "schedule_resume",
     }
     # Collected, not asserted one at a time: a bare `assert` inside the loop
     # stops at the first offender and hides the rest, which is how this budget

@@ -25,8 +25,8 @@ async def test_run_is_non_idempotent_write():
     register(mcp, lambda: None)
     tool = next(t for t in await mcp.list_tools() if t.name == "mspbotsagent_run_trigger")
     assert tool.annotations.readOnlyHint is False
-    assert tool.annotations.destructiveHint is False
-    assert tool.annotations.idempotentHint is False
+    assert tool.annotations.destructiveHint is True  # PRD-22762: starts a real run
+    assert not tool.annotations.idempotentHint
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reply", [

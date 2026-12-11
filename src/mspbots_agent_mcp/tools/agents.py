@@ -20,6 +20,7 @@ from ..final_reply_rule import (
     UPLOAD_DESCRIPTION_SENTENCE,
     append_to_doc,
 )
+from ._annotations import WRITE, WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._agent_setup import (
     project_connector,
     project_trigger,
@@ -745,7 +746,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         }
         return dump_json(projected)
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     @append_to_doc(APPROVER_DESCRIPTION_SENTENCE)
     async def mspbotsagent_upsert_agent_permissions(
         agent_id: Annotated[str, Field(description="Agent to update.")],
@@ -858,6 +859,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         mspbotsagent_get_agent_permissions to see the saved values.
         Legacy: agentos unions {tool: false} in a `tools` map into "deny";
         never write that form.
+        Write tool: changes the agent's permissions or owner; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -972,7 +974,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return e.to_envelope()
         return dump_json({"review": data.get("review")})
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_upsert_agent_evaluation(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         rules: Annotated[
@@ -1000,6 +1002,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Empty rules list turns it off. Never call it twice at once for one
         agent. Returns {success, id, updatedAt} only; read them back with
         mspbotsagent_get_agent_evaluation.
+        Write tool: changes the agent's self-review rules; takes effect at once.
         """
         missing = _rules_missing_rubric(rules)
         if missing:
@@ -1050,7 +1053,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return e.to_envelope()
         return dump_json({"approval": data.get("approval")})
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_upsert_agent_approval(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         rules: Annotated[
@@ -1076,6 +1079,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Shares one PUT with the permissions/evaluation tools — never run
         two of the three at once on one agent. Returns {success, id,
         updatedAt} only; read them back with mspbotsagent_get_agent_approval.
+        Write tool: changes the agent's human-approval rules; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -1202,7 +1206,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
     # upload_agent is neither read-only, nor idempotent (see docstring), nor destructive — no
     # hint fits, the same category mspbotsagent_upsert_trigger's create-shaped half is already in.
-    @mcp.tool()
+    @mcp.tool(annotations=WRITE)
     @append_to_doc(UPLOAD_DESCRIPTION_SENTENCE)
     @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
     @append_to_doc(PAGE_LINK_SENTENCE)
@@ -1246,6 +1250,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         answer has `partial: true` the agent exists (off): fix the items under
         `failed` on that agent id with mspbotsagent_set_connector_tools or
         mspbotsagent_upsert_trigger, and do not upload again.
+        Write tool: creates a new agent, switched off; takes effect at once.
         """
         checked, problem = await _precheck_upload(
             client_factory,

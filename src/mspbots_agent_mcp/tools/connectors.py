@@ -8,6 +8,7 @@ from pydantic import Field
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
 from ..final_reply_rule import append_to_doc
+from ._annotations import WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._common import CONNECTOR_TOOLS_DEFAULT_SENTENCE, NO_TOKEN
 
 # PRD-22706: appended to the platform's `connector-fixed` refusal with the MCP tools that apply.
@@ -148,7 +149,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         views = [_tool_view(t, include_schema or bool(tool)) for t in tools]
         return dump_json({"count": len(views), "tools": views})
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
     async def mspbotsagent_set_connector_tools(
         agent_id: Annotated[str, Field(description="Agent to update.")],
@@ -181,6 +182,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         chat. For all on/off send all names in ONE call. The "MSPbots
         Agent Platform" system connector is fixed (calls refused): use
         instructions or approvals.
+        Write tool: turns connector tools on or off for the agent; takes effect at once.
         """
         client = client_factory()
         if client is None:

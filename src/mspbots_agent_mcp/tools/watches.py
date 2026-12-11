@@ -22,6 +22,7 @@ from pydantic import Field
 
 from .._json import dump_json
 from ..api_client import AgentClient, AgentError
+from ._annotations import WRITE_DESTRUCTIVE
 from ._common import NO_TOKEN
 
 
@@ -40,7 +41,7 @@ def register(
     run_ids_factory: Callable[[], tuple[str | None, str | None] | None] = lambda: None,
 ) -> None:
 
-    @mcp.tool()
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_push_watch(
         agent_id: Annotated[
             str, Field(description="Agent that will be woken when the watch is answered.")
@@ -138,6 +139,7 @@ def register(
         already true. Refusals come back with a code (no_instructions,
         unknown_tool, tool_not_enabled, tool_changes_data, interval_too_short,
         resume_too_long, max_length_exceeded, or a limit_* code).
+        Write tool: registers a watch that can wake the agent; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -199,7 +201,7 @@ def register(
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_cancel_watch(
         watch_id: Annotated[str, Field(description="The watch to cancel (its id from mspbotsagent_list_watches or push).")],
     ) -> str:
@@ -208,6 +210,7 @@ def register(
 
         Cancels by watch id. Refused (403) if the caller may see but not cancel
         the watch, and reports a conflict if it has already woken the agent.
+        Write tool: cancels the watch; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -218,7 +221,7 @@ def register(
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool()
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_send_standard_event(
         integration: Annotated[str, Field(description="Integration of the event type, e.g. 'rewst'.")],
         event: Annotated[str, Field(description="Event key of the type, e.g. 'order.fulfilled'.")],
@@ -235,6 +238,7 @@ def register(
 
         Returns 202 with event_id; a refusal (404 unknown type, 422 not approved or bad
         body) is relayed unchanged.
+        Write tool: sends a real event to the platform; takes effect at once.
         """
         client = client_factory()
         if client is None:
