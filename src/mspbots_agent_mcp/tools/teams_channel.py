@@ -148,6 +148,7 @@ def register(
         the channel is on its list in the client's Microsoft 365 tenant, within
         20 posts per hour per channel. Otherwise refused with a reason code and nothing
         is posted. Irreversible once sent; no thread replies. Only works inside an agent run.
+        Write tool: posts one Teams message; takes effect at once.
         """
         return await _call(
             "mspbotsagent_teams_channel_send", "send", team_id, channel_id, body,

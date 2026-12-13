@@ -8,6 +8,7 @@ from pydantic import Field
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
 from ..final_reply_rule import append_to_doc
+from ._annotations import WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._common import CONNECTOR_TOOLS_DEFAULT_SENTENCE, NO_TOKEN
 
 # PRD-22706: appended to the platform's `connector-fixed` refusal with the MCP tools that apply.
@@ -148,7 +149,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         views = [_tool_view(t, include_schema or bool(tool)) for t in tools]
         return dump_json({"count": len(views), "tools": views})
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
     async def mspbotsagent_set_connector_tools(
         agent_id: Annotated[str, Field(description="Agent to update.")],
@@ -181,6 +182,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         chat. For all on/off send all names in ONE call. The "MSPbots
         Agent Platform" system connector is fixed (calls refused): use
         instructions or approvals.
+        Write tool: turns connector tools on or off for the agent; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -209,4 +211,51 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 # PRD-22706: the platform's own connection can't be switched per tool.
                 message += _FIXED_CONNECTOR_MCP_HINT
             return error_envelope("invalid_argument", message, False)
+        return dump_json((result or {}).get("data") or result)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    async def mspbotsagent_try_connector_tool(
+        agent_id: Annotated[str, Field(description="Agent whose connector to use (may be switched off).")],
+        capability_id: Annotated[
+            str,
+            Field(description="Connector id (capabilityId) from mspbotsagent_get_sop_data_sources."),
+        ],
+        tool: Annotated[
+            str,
+            Field(description="ONE read-only tool name, from mspbotsagent_list_connector_tools."),
+        ],
+        arguments: Annotated[
+            dict | None,
+            Field(description="Arguments for that tool, per its inputSchema. Omit for none."),
+        ] = None,
+    ) -> str:
+        """Try ONE read-only connector tool of an agent, before it runs.
+
+        Uses the agent's own credentials and tool switches; the result is cut
+        at 20000 characters (`truncated` says so). Starts no run, uses no run
+        credits, works on a switched-off agent. Refuses tools that change
+        data, switched-off tools and connectors the agent does not use.
+        Names and schemas: mspbotsagent_list_connector_tools.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        if not agent_id or not capability_id or not tool:
+            return error_envelope(
+                "invalid_argument", "agent_id, capability_id and tool are required", False
+            )
+        try:
+            result = await client.post(
+                f"/api/agents/{agent_id}/connectors/{capability_id}/try-tool",
+                {"tool": tool, "arguments": arguments or {}},
+            )
+        except AgentError as e:
+            return e.to_envelope()
+        # PRD-22718: refusals arrive as 200 with success=false and a `code`.
+        if isinstance(result, dict) and result.get("success") is False:
+            return error_envelope(
+                str(result.get("code") or "invalid_argument"),
+                result.get("error") or "Try failed",
+                bool(result.get("retryable")),
+            )
         return dump_json((result or {}).get("data") or result)

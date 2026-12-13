@@ -7,6 +7,7 @@ from pydantic import Field
 
 from .._json import dump_json
 from ..api_client import AgentClient, AgentError
+from ._annotations import WRITE_DESTRUCTIVE
 from ._common import NO_TOKEN
 
 _MAX_PAGE_SIZE = 200
@@ -64,7 +65,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool()
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_upsert_trigger(
         agent_id: Annotated[
             str | None, Field(description="Owning agent. Required on create.")
@@ -125,6 +126,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         All optional on update; on create agent_id/name/prompt/type are required.
 
         Returns the created/updated trigger as JSON.
+        Write tool: creates or changes the agent's trigger; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -195,13 +197,14 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_delete_trigger(
         task_id: Annotated[str, Field(description="Trigger to delete.")],
     ) -> str:
         """Stop and remove a trigger for good — e.g. "delete this schedule".
 
         Deletes by task ID. This cannot be undone.
+        Write tool: deletes the trigger; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -231,7 +234,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_run_trigger(
         task_id: Annotated[str, Field(description="Trigger to run now.")],
     ) -> str:
@@ -240,6 +243,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Turns on a paused manual trigger if needed. Refuses a paused schedule
         or event trigger; a person must turn those on in Agent Hub.
         Each call starts another run, subject to the agent's run limits.
+        Write tool: starts a real run; takes effect at once.
         """
         client = client_factory()
         if client is None:

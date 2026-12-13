@@ -1,0 +1,169 @@
+[
+ {
+  "id": "TC-ANN-001",
+  "ac": "AC4",
+  "type": "manual",
+  "text": "Given INT before the change, When tools/list is read through the Context Engine route, Then the full list of mspbotsagent_* tools with their hints is posted on the card.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data.",
+  "steps": [
+   "Connect the INT Context Engine connector in Claude.",
+   "Read tools/list and note each mspbotsagent_* tool's readOnlyHint / destructiveHint (or none).",
+   "Post the list on the card before any change is merged."
+  ],
+  "expect": "A comment on the card lists every mspbotsagent_* tool INT returns with its hints; tools without readOnlyHint are marked none.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW1"
+ },
+ {
+  "id": "TC-ANN-002",
+  "ac": "AC1",
+  "type": "manual",
+  "text": "Given INT after the change, When tools/list is read, Then every mspbotsagent_* tool has readOnlyHint set, zero without.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data.",
+  "steps": [
+   "Read tools/list again through the same route.",
+   "Count tools with no readOnlyHint.",
+   "Post the after list next to the before list."
+  ],
+  "expect": "The count of tools without readOnlyHint is 0; the after list is on the card next to the before list.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW2"
+ },
+ {
+  "id": "TC-ANN-003",
+  "ac": "AC2",
+  "type": "manual",
+  "text": "Given INT after the change, When the 24 write tools are checked, Then each has readOnlyHint false, the 20 destructive ones destructiveHint true and the 4 additive ones false.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data.",
+  "steps": [
+   "From the after list, take upload_agent, propose_notification_recipients, schedule_resume, teams_channel_send (additive) and the 20 destructive tools named in the design (archive_agent, rollback_agent, update_agent, upsert_agent_permissions, upsert_agent_evaluation, upsert_agent_approval, upsert_trigger, delete_trigger, run_trigger, set_sop_name, set_sop_source, set_sop_purpose, set_sop_data_sources, set_sop_section_visibility, clear_sop_section, set_connector_tools, set_agent_twilio_tenant_config, push_watch, cancel_watch, send_standard_event).",
+   "Compare each tool's hints with its class."
+  ],
+  "expect": "All 24 have readOnlyHint false; the 20 destructive have destructiveHint true; the 4 additive have destructiveHint false.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW3"
+ },
+ {
+  "id": "TC-ANN-004",
+  "ac": "AC2",
+  "type": "manual",
+  "text": "Given INT after the change, When the 27 read tools are checked, Then each has readOnlyHint true.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data.",
+  "steps": [
+   "From the after list, take the 27 get_/list_/validate/preview/try tools named as Read in the design.",
+   "Check each tool's readOnlyHint."
+  ],
+  "expect": "All 27 show readOnlyHint true.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW3"
+ },
+ {
+  "id": "TC-ANN-005",
+  "ac": "AC3",
+  "type": "manual",
+  "text": "Given Claude desktop with the INT Context Engine connector, When Claude is asked to upload a test agent, Then a per-tool approval prompt appears before the call.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data. Throwaway test agent: created by the case with upload_agent, switched off, archived afterwards.",
+  "steps": [
+   "Ask Claude to upload a test agent named 'VM-TEST annotations 1' (switched off by default).",
+   "Observe whether the client asks for approval before upload_agent runs.",
+   "Approve once; then archive the agent with archive_agent (approve the prompt)."
+  ],
+  "expect": "An approval prompt for mspbotsagent_upload_agent appears before the call; the agent is created switched off and then archived.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW4"
+ },
+ {
+  "id": "TC-ANN-006",
+  "ac": "AC3",
+  "type": "manual",
+  "text": "Given the test agent, When Claude is asked to add a trigger with upsert_trigger, Then a per-tool approval prompt appears before the call.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data. Throwaway test agent: created by the case with upload_agent, switched off, archived afterwards.",
+  "steps": [
+   "Ask Claude to set up a manual trigger on the test agent.",
+   "Observe whether the client asks for approval before upsert_trigger runs.",
+   "Approve once."
+  ],
+  "expect": "An approval prompt for mspbotsagent_upsert_trigger appears before the call.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW4"
+ },
+ {
+  "id": "TC-ANN-007",
+  "ac": "AC3",
+  "type": "manual",
+  "text": "Given the test agent's trigger, When Claude is asked to delete it with delete_trigger, Then a per-tool approval prompt appears before the call (stands in for delete_agent_skill, which is not exposed).",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data. Throwaway test agent: created by the case with upload_agent, switched off, archived afterwards.",
+  "steps": [
+   "Ask Claude to delete the trigger created in the previous case.",
+   "Observe whether the client asks for approval before delete_trigger runs.",
+   "Approve once, then archive the test agent."
+  ],
+  "expect": "An approval prompt for mspbotsagent_delete_trigger appears before the call.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW4"
+ },
+ {
+  "id": "TC-ANN-008",
+  "ac": "AC3",
+  "type": "manual",
+  "text": "Given Claude desktop with the INT connector, When Claude is asked to list the agents, Then list_agents runs without a prompt.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data.",
+  "steps": [
+   "Ask Claude to list the tenant's agents.",
+   "Observe whether any approval prompt appears."
+  ],
+  "expect": "mspbotsagent_list_agents runs and returns the agents with no approval prompt.",
+  "priority": "P1",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW4"
+ },
+ {
+  "id": "TC-ANN-009",
+  "ac": "AC7",
+  "type": "manual",
+  "text": "Given INT after the change, When update_agent's annotations are read, Then they are readOnlyHint false, destructiveHint true, idempotentHint false as before.",
+  "precond": "INT tenant mspbots.ai, Claude desktop or Claude Code with the INT Context Engine connector, signed in as a person; no customer data.",
+  "steps": [
+   "Read mspbotsagent_update_agent in the after list.",
+   "Compare with the before list from the first case."
+  ],
+  "expect": "update_agent's hints are identical in the before and after lists.",
+  "priority": "P2",
+  "result": "untested",
+  "evidence": "Needs the INT build with this change; run after the review leg publishes INT. Repo-level guard: tests/test_tool_annotations.py.",
+  "dw": "DW6"
+ },
+ {
+  "id": "TC-ANN-010",
+  "ac": "AC6",
+  "type": "manual",
+  "text": "Given the work branch, When the unit tests run and one tool's annotation is removed, Then tests/test_tool_annotations.py fails; and the README Tool classes table lists every tool.",
+  "precond": "Local checkout of the work branch with dependencies installed (uv sync); no INT needed.",
+  "steps": [
+   "Run uv run pytest tests/test_tool_annotations.py and note it passes.",
+   "Temporarily remove the annotations argument from one @mcp.tool decorator and run it again.",
+   "Restore the decorator.",
+   "Open README.md section 'Tool classes' and compare its rows with the tools listed by the server."
+  ],
+  "expect": "The first run passes; the second run fails naming the tool without readOnlyHint; the README table lists every registered tool with its class.",
+  "priority": "P1",
+  "result": "pass",
+  "evidence": "Local run 2026-12-11 on dev/PRD-22762: `uv run pytest -q` -> 311 passed, 8 skipped; tests/test_tool_annotations.py 5 passed. Removing the annotation of upsert_trigger (decorator back to bare @mcp.tool()) made test_every_listed_tool_has_read_only_hint and test_hints_match_readme_class fail; restored, suite green again. README '### Tool classes' lists all 51 listed tools (27 Read, 4 Write additive, 20 Write destructive) plus 8 unlisted tools.",
+  "dw": "DW5"
+ }
+]

@@ -13,6 +13,7 @@ from pydantic import Field
 
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
+from ._annotations import WRITE
 from ._common import NO_TOKEN
 
 _PATH = "/api/agents/{}/notification-recipients"
@@ -46,7 +47,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return _from_error(e)
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False))
+    @mcp.tool(annotations=WRITE)
     async def mspbotsagent_propose_notification_recipients(
         agent_id: Annotated[str, Field(description="Agent whose list changes.")],
         recipient_list: Annotated[
@@ -72,6 +73,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         changes. Only people of this tenant can be listed. If a name matches no
         one or several people, nothing is proposed and the answer lists them:
         ask the owner which one is meant, then call again.
+        Write tool: records a pending proposal; the recipient list changes only after the owner confirms; takes effect at once.
         """
         client = client_factory()
         if client is None:

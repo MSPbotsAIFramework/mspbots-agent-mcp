@@ -12,6 +12,7 @@ from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
 from ..approver_guidance import APPROVER_DESCRIPTION_SENTENCE
 from ..page_link import PAGE_LINK_SENTENCE
+from ..prompt_guard import public_agent
 from ..final_reply_rule import (
     INSTRUCTIONS_PARAM_SENTENCE,
     PROMPT_PARAM_SENTENCE,
@@ -19,6 +20,7 @@ from ..final_reply_rule import (
     UPLOAD_DESCRIPTION_SENTENCE,
     append_to_doc,
 )
+from ._annotations import WRITE, WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._agent_setup import (
     project_connector,
     project_trigger,
@@ -92,6 +94,8 @@ _AGENT_DETAIL_FIELDS = (
     "toolCallLimit",
     "recursionLimit",
     "owners",
+    "createdBy",
+    "createdByLabel",
     "policyError",
 )
 
@@ -109,6 +113,7 @@ _AGENT_UPLOAD_RESPONSE_FIELDS = (
     "prompt",
     "status",
     "active",
+    "createdBy",
     "steps",
     "toolCallLimit",
     "recursionLimit",
@@ -460,26 +465,33 @@ def _part_lines(n: int, part: dict) -> list[str]:
         return [f"{n}. Setting {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
     if kind == "skill":
         return [f"{n}. Skill {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    if kind == "file":
+        # PRD-22712: a rollback also restores package files (subagents, client notes, skill files).
+        return [f"{n}. File {part.get('key')}"] + _instruction_lines(part.get("before"), part.get("after"))
     label = str(kind or "change").capitalize()
     return [f"{n}. {label}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
 
 
-def _render_change_list(data: dict, agent_id: str) -> str:
+def _render_change_list(data: dict, agent_id: str, tool: str = "mspbotsagent_update_agent") -> str:
     """The platform's preview answer as plain text: what would change and, for a
-    switched-on agent, the confirmation value and what Claude must do next."""
+    switched-on agent, the confirmation value and what Claude must do next.
+    PRD-22712: shared by update_agent and rollback_agent (`tool` names the one to call again)."""
     name = data.get("name") or agent_id
     state = "switched on" if data.get("active") else "switched off"
     parts = [p for p in data.get("parts") or [] if isinstance(p, dict)]
     confirmation = data.get("confirmation") if isinstance(data.get("confirmation"), dict) else None
+    subject = "rollback" if data.get("targetVersion") is not None else "change"
     if data.get("dryRun"):
         head = ["DRY RUN: nothing was changed.", f'Agent: "{name}" ({state}).']
     elif confirmation:
         head = [
             f'NOT CHANGED YET: "{name}" is switched on.',
-            "This change waits for the person's confirmation.",
+            f"This {subject} waits for the person's confirmation.",
         ]
     else:
         head = [f'Agent: "{name}" ({state}).']
+    if data.get("targetVersion") is not None:
+        head.append(f"Rollback to version {data['targetVersion']}.")
     if not parts:
         return "\n".join(head + ["Nothing would change: the agent already has these values."])
     lines = head + ["", f"Changes ({len(parts)}):"]
@@ -490,10 +502,10 @@ def _render_change_list(data: dict, agent_id: str) -> str:
         until = str(confirmation.get("expiresAt") or "")[11:16]
         lines += [
             "",
-            f"Confirmation value: {value} (one use, this agent and this change only, valid until {until} UTC)",
+            f"Confirmation value: {value} (one use, this agent and this {subject} only, valid until {until} UTC)",
             "",
             "Show this change list to the person and ask whether to apply it. Only if they say yes,",
-            f'call mspbotsagent_update_agent again with agent_id and confirmation="{value}".',
+            f'call {tool} again with agent_id and confirmation="{value}".',
         ]
     return "\n".join(lines)
 
@@ -734,7 +746,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         }
         return dump_json(projected)
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     @append_to_doc(APPROVER_DESCRIPTION_SENTENCE)
     async def mspbotsagent_upsert_agent_permissions(
         agent_id: Annotated[str, Field(description="Agent to update.")],
@@ -847,6 +859,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         mspbotsagent_get_agent_permissions to see the saved values.
         Legacy: agentos unions {tool: false} in a `tools` map into "deny";
         never write that form.
+        Write tool: changes the agent's permissions or owner; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -961,7 +974,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return e.to_envelope()
         return dump_json({"review": data.get("review")})
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_upsert_agent_evaluation(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         rules: Annotated[
@@ -989,6 +1002,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Empty rules list turns it off. Never call it twice at once for one
         agent. Returns {success, id, updatedAt} only; read them back with
         mspbotsagent_get_agent_evaluation.
+        Write tool: changes the agent's self-review rules; takes effect at once.
         """
         missing = _rules_missing_rubric(rules)
         if missing:
@@ -1039,7 +1053,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return e.to_envelope()
         return dump_json({"approval": data.get("approval")})
 
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_DESTRUCTIVE_IDEMPOTENT)
     async def mspbotsagent_upsert_agent_approval(
         agent_id: Annotated[str, Field(description="Agent to update.")],
         rules: Annotated[
@@ -1065,6 +1079,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Shares one PUT with the permissions/evaluation tools — never run
         two of the three at once on one agent. Returns {success, id,
         updatedAt} only; read them back with mspbotsagent_get_agent_approval.
+        Write tool: changes the agent's human-approval rules; takes effect at once.
         """
         client = client_factory()
         if client is None:
@@ -1140,7 +1155,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     ) -> str:
         """Read one agent's full definition: name, description, model,
         prompt, permission, interrupt_on (as `interruptOn`), review, approval,
-        limits, status, active, owners, the selected `connectors`, the
+        limits, status, active, owners, who created it (`createdBy` id and
+        `createdByLabel` name), the selected `connectors`, the
         platform's always-on `system_connectors` (e.g. MSPbots Agent Platform)
         and `triggers` (all three null with `config_unavailable` true when the
         config read fails).
@@ -1190,7 +1206,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
     # upload_agent is neither read-only, nor idempotent (see docstring), nor destructive — no
     # hint fits, the same category mspbotsagent_upsert_trigger's create-shaped half is already in.
-    @mcp.tool()
+    @mcp.tool(annotations=WRITE)
     @append_to_doc(UPLOAD_DESCRIPTION_SENTENCE)
     @append_to_doc(CONNECTOR_TOOLS_DEFAULT_SENTENCE)
     @append_to_doc(PAGE_LINK_SENTENCE)
@@ -1234,6 +1250,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         answer has `partial: true` the agent exists (off): fix the items under
         `failed` on that agent id with mspbotsagent_set_connector_tools or
         mspbotsagent_upsert_trigger, and do not upload again.
+        Write tool: creates a new agent, switched off; takes effect at once.
         """
         checked, problem = await _precheck_upload(
             client_factory,
@@ -1548,7 +1565,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
         out: dict = {"confirmed": bool(data.get("confirmed")), "url": client.agent_url(agent_id)}
         if data.get("agent") is not None:
-            out["agent"] = data["agent"]
+            # PRD-22717: never pass on the platform's internal builder prompt or a person's identity
+            out["agent"] = public_agent(data["agent"])
         if skills:
             out["skills"] = data.get("skills") or []
         if data.get("version") is not None:
@@ -1592,41 +1610,90 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     async def mspbotsagent_rollback_agent(
         agent_id: Annotated[str, Field(description="Agent to roll back.")],
         version: Annotated[
-            int,
-            Field(ge=1, description="Version number to restore, from mspbotsagent_list_versions."),
-        ],
+            int | None,
+            Field(
+                ge=1,
+                description=(
+                    "Version number to restore, from mspbotsagent_list_versions. Required "
+                    "on the first call; optional with confirmation."
+                ),
+            ),
+        ] = None,
+        dry_run: Annotated[
+            bool,
+            Field(description="True: only return the list of changes, for any agent; nothing is written."),
+        ] = False,
+        confirmation: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "The one-time confirmation value from the first call on a switched-on "
+                    "agent. Send it only after the person has seen the change list and said "
+                    "yes; agent_id and confirmation alone are enough."
+                )
+            ),
+        ] = None,
     ) -> str:
         """Restore an earlier version as the agent's LIVE configuration.
 
-        WRITE TOOL. Replaces the current instructions, settings and skills with that
-        version's, recorded as a new version naming the person. Owners and the dev
-        role only. The agent stays switched on or off, and a run in progress is not
-        stopped. Use mspbotsagent_update_agent for other changes.
+        If the agent is switched on, the first call changes nothing: it returns the
+        list of changes and a one-time confirmation value. Show that list to the person
+        and ask whether to roll back; only after they say yes, call again with agent_id
+        and confirmation. A switched-off agent is rolled back at once. dry_run=true
+        only previews.
+
+        WRITE TOOL. Recorded as a new version naming the person. A value works once,
+        for 10 minutes.
         """
         client = client_factory()
         if client is None:
             return NO_TOKEN
+        value = (confirmation or "").strip()
+        if version is None and not value:
+            return error_envelope(
+                "invalid_argument",
+                "Provide version (or confirmation from an earlier call).",
+                False,
+            )
+        if dry_run and value:
+            return error_envelope(
+                "invalid_argument",
+                "dry_run and confirmation cannot be combined: dry_run only previews.",
+                False,
+            )
+        # PRD-22712: confirmFirst makes the platform ask first on a switched-on agent (the same
+        # store and checks as update_agent). Without a version, the second call applies the
+        # previewed target ("confirmed" in the path).
+        body: dict = {"confirmFirst": True, "mode": "preview" if dry_run else "apply"}
+        if value:
+            body["confirmation"] = value
+        ref = version if version is not None else "confirmed"
         try:
-            reply = await client.post(f"/api/agents/{agent_id}/versions/{version}/restore", {})
+            reply = await client.post(f"/api/agents/{agent_id}/versions/{ref}/restore", body)
         except AgentError as e:
             return e.to_envelope()
         failure = _platform_failure(reply)
         if failure:
             return failure
         data = (reply or {}).get("data") or {}
+        if data.get("applied") is False:
+            text = _render_change_list(data, agent_id, "mspbotsagent_rollback_agent")
+            return f"{text}\nAgent page: {client.agent_url(agent_id)}"
         changed = bool(data.get("changed"))
+        restored = (data.get("from") or {}).get("version") or version
         previous = (data.get("previous") or {}).get("version")
         new_version = data.get("version") if changed else None
         message = (
-            f"Agent configuration is now equal to version {version}; "
+            f"Agent configuration is now equal to version {restored}; "
             f"recorded as version {new_version}."
             if changed
-            else f"Agent already holds the content of version {version}; nothing was written."
+            else f"Agent already holds the content of version {restored}; nothing was written."
         )
         return dump_json(
             {
                 "changed": changed,
-                "restored_version": version,
+                "confirmed": bool(data.get("confirmed")),
+                "restored_version": restored,
                 "previous_version": previous,
                 "new_version": new_version,
                 "message": message,

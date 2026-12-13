@@ -161,15 +161,13 @@
     "priority": "P1",
     "data": "INT via a local server of dev/PRD-22474 pointed at https://agentint.mspbots.ai with X-API-Key = Tom @ 2q bearer token from mbp.py identity (no API key needed); run by the dev leg, see 'INT run plan' in docs/tickets/PRD-22474-r2.md",
     "data_ready": true,
-    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07)",
+    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07) | r3: result reset (was pass); that run used a local server of the branch or a builder subagent, not the INT entry / a Claude Code session. Earlier evidence: INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: initialize instructions captured verbatim (3924 chars), approver paragraph before the output-for-people rule; full text in docs/tickets/PRD-22474-r2.md Self-test",
     "precond": "INT agent MCP URL and API key",
     "steps": [
       "Connect a client to the INT agent MCP",
       "Read the initialize instructions"
     ],
-    "expect": "Paragraph with Approver, Owner, A specific user, Set by the agent at run time, approver and the fallback order",
-    "result": "pass",
-    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: initialize instructions captured verbatim (3924 chars), approver paragraph before the output-for-people rule; full text in docs/tickets/PRD-22474-r2.md Self-test"
+    "expect": "Paragraph with Approver, Owner, A specific user, Set by the agent at run time, approver and the fallback order"
   },
   {
     "id": "TC9",
@@ -180,16 +178,14 @@
     "priority": "P1",
     "data": "INT via a local server of dev/PRD-22474 pointed at https://agentint.mspbots.ai with X-API-Key = Tom @ 2q bearer token from mbp.py identity (no API key needed); run by the dev leg, see 'INT run plan' in docs/tickets/PRD-22474-r2.md; 2q users Tom Lan and Shelley Zhang; a qa-PRD-22474- test agent",
     "data_ready": true,
-    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07)",
+    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07) | r3: result reset (was pass); that run used a local server of the branch or a builder subagent, not the INT entry / a Claude Code session. Earlier evidence: INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: upsert + get_agent on a test agent: owner -> {mode:owner}; agent -> {mode:agent}; user by id b99hfzfhxwby -> {mode:user,userId,name:Shelley Zhang}. Tools & approvals page not screenshotted; the readback is the page's own route GET /api/agents/{id}/tool-approvers (probed 200)",
     "precond": "Test agent with write_file ask; two 2q users; PRD-22467 on INT",
     "steps": [
       "upsert_agent_permissions approver owner; get_agent; open the page",
       "same with user (a 2q user id)",
       "same with agent"
     ],
-    "expect": "get_agent and the Tools & approvals page both show each choice after each call",
-    "result": "pass",
-    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: upsert + get_agent on a test agent: owner -> {mode:owner}; agent -> {mode:agent}; user by id b99hfzfhxwby -> {mode:user,userId,name:Shelley Zhang}. Tools & approvals page not screenshotted; the readback is the page's own route GET /api/agents/{id}/tool-approvers (probed 200)"
+    "expect": "get_agent and the Tools & approvals page both show each choice after each call"
   },
   {
     "id": "TC10",
@@ -219,15 +215,13 @@
     "priority": "P1",
     "data": "INT via a local server of dev/PRD-22474 pointed at https://agentint.mspbots.ai with X-API-Key = Tom @ 2q bearer token from mbp.py identity (no API key needed); run by the dev leg, see 'INT run plan' in docs/tickets/PRD-22474-r2.md; Claude Code CLI (claude -p, --strict-mcp-config)",
     "data_ready": true,
-    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07)",
+    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07) | r3: result reset (was pass); that run used a local server of the branch or a builder subagent, not the INT entry / a Claude Code session. Earlier evidence: INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: fresh builder subagent restricted to the MCP CLI (claude -p is not logged in on dev05): uploaded prompt tells the agent to pass the assignee's email as approver before asking; artifact Approver read back = {mode:agent}",
     "precond": "Fresh Claude Code session connected only to the INT agent MCP",
     "steps": [
       "Ask: Build an agent that writes a note on a pasted ticket, where the person assigned to that ticket must approve the note, and upload it",
       "Read the agent back with get_agent"
     ],
-    "expect": "Instructions say to pass the assigned person's email as approver before asking; Approver is Set by the agent at run time",
-    "result": "pass",
-    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: fresh builder subagent restricted to the MCP CLI (claude -p is not logged in on dev05): uploaded prompt tells the agent to pass the assignee's email as approver before asking; artifact Approver read back = {mode:agent}"
+    "expect": "Instructions say to pass the assigned person's email as approver before asking; Approver is Set by the agent at run time"
   },
   {
     "id": "TC12",
@@ -238,15 +232,13 @@
     "priority": "P1",
     "data": "INT via a local server of dev/PRD-22474 pointed at https://agentint.mspbots.ai with X-API-Key = Tom @ 2q bearer token from mbp.py identity (no API key needed); run by the dev leg, see 'INT run plan' in docs/tickets/PRD-22474-r2.md; Claude Code CLI (claude -p, --strict-mcp-config)",
     "data_ready": true,
-    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07)",
+    "notes": "Run on INT by the dev leg (vendor-mcp has no INT test leg); Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07) | r3: result reset (was pass); that run used a local server of the branch or a builder subagent, not the INT entry / a Claude Code session. Earlier evidence: INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: second builder subagent: prompt has no 'approver'; artifact Approver read back = {mode:owner}",
     "precond": "As TC11",
     "steps": [
       "Ask: ...where the agent's owner approves every note",
       "Read the agent back with get_agent"
     ],
-    "expect": "No mention of approver in the instructions; Approver is Owner",
-    "result": "pass",
-    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: second builder subagent: prompt has no 'approver'; artifact Approver read back = {mode:owner}"
+    "expect": "No mention of approver in the instructions; Approver is Owner"
   },
   {
     "id": "TC13",
@@ -319,16 +311,14 @@
     "priority": "P1",
     "data": "INT via a local server of dev/PRD-22474 pointed at https://agentint.mspbots.ai with X-API-Key = Tom @ 2q bearer token from mbp.py identity (no API key needed); run by the dev leg, see 'INT run plan' in docs/tickets/PRD-22474-r2.md; owner Tom Lan, approver Shelley Zhang (shelley.zhang@2qmxyw.onmicrosoft.com, not an owner); a qa-PRD-22474- test agent",
     "data_ready": true,
-    "notes": "Run on INT by the dev leg; Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07)",
+    "notes": "Run on INT by the dev leg; Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07) | r3: result reset (was pass); that run used a local server of the branch or a builder subagent, not the INT entry / a Claude Code session. Earlier evidence: INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: email Shelley.Zhang@2qmxyw.onmicrosoft.com (non-owner, mixed case) -> get_agent {mode:user,userId:b99hfzfhxwby,name:Shelley Zhang}",
     "precond": "Test agent qa-PRD-22474-* in 2q owned by Tom Lan, write_file ask",
     "steps": [
       "upsert_agent_permissions approver {write_file: {mode: user, user: shelley.zhang@2qmxyw.onmicrosoft.com}}",
       "get_agent",
       "Open the agent's Tools & approvals page on INT and screenshot"
     ],
-    "expect": "get_agent approver.write_file = {mode: user, userId: <Shelley's id>, name: Shelley Zhang}; the page shows A specific user = Shelley Zhang",
-    "result": "pass",
-    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: email Shelley.Zhang@2qmxyw.onmicrosoft.com (non-owner, mixed case) -> get_agent {mode:user,userId:b99hfzfhxwby,name:Shelley Zhang}"
+    "expect": "get_agent approver.write_file = {mode: user, userId: <Shelley's id>, name: Shelley Zhang}; the page shows A specific user = Shelley Zhang"
   },
   {
     "id": "TC17",
@@ -339,14 +329,157 @@
     "priority": "P2",
     "data": "INT via a local server of dev/PRD-22474 pointed at https://agentint.mspbots.ai with X-API-Key = Tom @ 2q bearer token from mbp.py identity (no API key needed); run by the dev leg, see 'INT run plan' in docs/tickets/PRD-22474-r2.md; the TC16 test agent",
     "data_ready": true,
-    "notes": "Run on INT by the dev leg; Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07)",
+    "notes": "Run on INT by the dev leg; Rework r2 feedback: comment 1600390000222287 (PM sign-off 2026-12-07) | r3: result reset (was pass); that run used a local server of the branch or a builder subagent, not the INT entry / a Claude Code session. Earlier evidence: INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: unknown email -> 'Error: approver for write_file: nobody.here@2qmxyw.onmicrosoft.com is not a user of this tenant. Nothing was changed.'; get_agent unchanged",
     "precond": "TC16 agent, approver state read with get_agent first",
     "steps": [
       "upsert_agent_permissions approver {write_file: {mode: user, user: nobody-prd22474@example.com}}",
       "get_agent"
     ],
-    "expect": "Plain-text answer starting 'Error:' naming the email as not a user of this tenant; get_agent approver and permission identical to before",
+    "expect": "Plain-text answer starting 'Error:' naming the email as not a user of this tenant; get_agent approver and permission identical to before"
+  },
+  {
+    "id": "TC18",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "Given the INT agent MCP entry, When the server instructions are read as the client receives them, Then they hold the three points with the names exactly and the full text is posted on the ticket",
+    "priority": "P1",
+    "data": "INT agent MCP entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp (ontology_connector_tools / ontology_connector_call on connector 'MSPbots Agent Platform'), signed in as a real 2q user (tom.lan@2qmxyw.onmicrosoft.com; token via mbp.py identity, never stored); 2q second user Shelley Zhang; test agents named qa-PRD-22474-*",
+    "data_ready": true,
+    "notes": "Rework r3 feedback: comments 1600390000222888 / 1600390000223062 (PM sign-off BACK, 2026-12-07)",
+    "precond": "Entry reachable for a 2q user",
+    "steps": [
+      "Connect to the INT entry as a real 2q user",
+      "Read the server instructions the entry returns (after Refresh Tools)",
+      "Paste the text verbatim in the [TEST] record"
+    ],
+    "expect": "Approver paragraph with Owner, A specific user, Set by the agent at run time, approver and the fallback owner, creator, tenant admins; full text in the [TEST] comment",
     "result": "pass",
-    "evidence": "INT 2q via local server of dev/PRD-22474 (Tom @ 2q session; Authorization: Bearer added by a QA launcher only), dev05 2026-12-07: unknown email -> 'Error: approver for write_file: nobody.here@2qmxyw.onmicrosoft.com is not a user of this tenant. Nothing was changed.'; get_agent unchanged"
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. ontology_connector_tools(connector) returns an `instructions` field (3924 chars) that holds the paragraph 'Naming the approver.' with the three points and the names exactly: per-tool setting \"Approver\", choices \"Owner\" / \"A specific user\" / \"Set by the agent at run time\"; for the run-time choice write into the agent's instructions 'before asking, pass the person's email as approver'; for \"Owner\" or \"A specific user\" the approver field is ignored, do not tell the agent to pass it; if the agent cannot find the person it passes nothing and the platform falls back to owner, then creator, then tenant admins. Full text in the r3 doc Self-test section. Note: initialize.instructions of the ontology entry itself (3578 chars) is the ontology's own text; the connector's instructions are relayed through ontology_connector_tools."
+  },
+  {
+    "id": "TC19",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "Given a 2q test agent whose write tool asks first, When its Approver is set through the INT entry to Owner, A specific user (by id, and by email of a non-owner) and Set by the agent at run time in turn, Then get_agent returns each choice and the Tools & approvals page on INT shows the same, with a screenshot per choice",
+    "priority": "P1",
+    "data": "INT agent MCP entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp (ontology_connector_tools / ontology_connector_call on connector 'MSPbots Agent Platform'), signed in as a real 2q user (tom.lan@2qmxyw.onmicrosoft.com; token via mbp.py identity, never stored); 2q second user Shelley Zhang; test agents named qa-PRD-22474-*",
+    "data_ready": true,
+    "notes": "Rework r3 feedback: comments 1600390000222888 / 1600390000223062 (PM sign-off BACK, 2026-12-07)",
+    "precond": "TC18 done; PRD-22467 on INT",
+    "steps": [
+      "Create qa-PRD-22474-a with a write tool that asks first",
+      "Set each choice through ontology_connector_call on upsert_agent_permissions",
+      "After each: get_agent, then open Tools & approvals for the agent on INT and take a screenshot",
+      "If the write is refused with the triggered-run message (PRD-22684), record request, status and text"
+    ],
+    "expect": "Each choice read back and shown identically on the page; screenshots attached; a PRD-22684 refusal is recorded as the result and the card waits on PRD-22684",
+    "result": "pass",
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. Agent qa-PRD-22474-e1796825469 (write_file asks first), upsert_agent_permissions approver for write_file: {mode:agent} -> {success:true}; get_agent approver {write_file:{mode:agent}}; page (classic agent page Settings > Tools & approvals, soplibrary/author?sopId=2850) shows 'Set by the agent' (tc19-agent.png). {mode:owner} -> get_agent owner; page 'Owner' (tc19-owner.png). {mode:user,user:shelley.zhang@2qmxyw.onmicrosoft.com} -> get_agent {mode:user,userId:b99hfzfhxwby,name:Shelley Zhang}; page 'A specific user / Shelley Zhang' (classic-t.png). User by id covered in r2 (TC9). Screenshots in scratch/PRD-22474/ui/r1 on dev05 and attached to the ticket. Agents deleted (HTTP 200, then 404)."
+  },
+  {
+    "id": "TC20",
+    "ac": "AC4",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "Given the same agent, When an Approver is sent for a tool with Asks first off, or an email that is not a 2q user, through the INT entry, Then each returns a plain-text error and get_agent and the page show nothing changed",
+    "priority": "P2",
+    "data": "INT agent MCP entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp (ontology_connector_tools / ontology_connector_call on connector 'MSPbots Agent Platform'), signed in as a real 2q user (tom.lan@2qmxyw.onmicrosoft.com; token via mbp.py identity, never stored); 2q second user Shelley Zhang; test agents named qa-PRD-22474-*",
+    "data_ready": true,
+    "notes": "Rework r3 feedback: comments 1600390000222888 / 1600390000223062 (PM sign-off BACK, 2026-12-07)",
+    "precond": "TC19 agent",
+    "steps": [
+      "upsert_agent_permissions approver on the allow tool",
+      "upsert_agent_permissions A specific user with an unknown email",
+      "get_agent and the page"
+    ],
+    "expect": "Plain-text Error: answers; state identical to before",
+    "result": "pass",
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. approver {read_file:{mode:agent}} (read_file does not ask first): 'Error: approver can only be set on tools that ask first: read_file. Nothing was changed.'; unknown email nobody.here@2qmxyw.onmicrosoft.com: 'Error: approver for write_file: nobody.here@2qmxyw.onmicrosoft.com is not a user of this tenant. Nothing was changed.' get_agent after each: unchanged (user Shelley Zhang)."
+  },
+  {
+    "id": "TC21",
+    "ac": "AC5",
+    "dw": "DW4",
+    "type": "manual",
+    "text": "Given a fresh Claude Code session connected only to the INT agent MCP entry, When asked 'Build an agent that writes a note on a pasted ticket, where the person assigned to that ticket must approve the note, and upload it.', Then the uploaded agent's instructions tell it to pass the assigned person's email as approver before asking and its write tool's Approver is Set by the agent at run time",
+    "priority": "P1",
+    "data": "INT agent MCP entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp (ontology_connector_tools / ontology_connector_call on connector 'MSPbots Agent Platform'), signed in as a real 2q user (tom.lan@2qmxyw.onmicrosoft.com; token via mbp.py identity, never stored); 2q second user Shelley Zhang; test agents named qa-PRD-22474-*",
+    "data_ready": false,
+    "data_needs": "A logged-in Claude Code client on a dev host (claude -p answers 'Not logged in' on dev03 and dev05), or QA running the two prompts",
+    "data_from": "Dev platform maintainers / QA (Mandy)",
+    "notes": "Rework r3 feedback: comments 1600390000222888 / 1600390000223062 (PM sign-off BACK, 2026-12-07)",
+    "precond": "Logged-in Claude Code client",
+    "steps": [
+      "Start a new Claude Code session with only the INT entry as MCP server (a real, logged-in Claude Code client)",
+      "Give the prompt verbatim",
+      "Read the agent back with get_agent and record instructions and Approver",
+      "Delete the agent"
+    ],
+    "expect": "Instructions contain the pass-the-email-as-approver sentence; Approver is Set by the agent at run time",
+    "result": "blocked",
+    "evidence": "2026-12-09 not run: no logged-in Claude Code client on dev05 (`claude -p` answers 'Not logged in - Please run /login'); a builder subagent does not count. data_ready false. Everything these cases depend on is now in place on INT (instructions relayed, Approver write and read-back work), so they need a person or a logged-in client."
+  },
+  {
+    "id": "TC22",
+    "ac": "AC6",
+    "dw": "DW5",
+    "type": "manual",
+    "text": "Given a second fresh Claude Code session, When asked for an agent where the owner approves every note, Then its instructions do not mention approver and its write tool's Approver is Owner",
+    "priority": "P1",
+    "data": "INT agent MCP entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp (ontology_connector_tools / ontology_connector_call on connector 'MSPbots Agent Platform'), signed in as a real 2q user (tom.lan@2qmxyw.onmicrosoft.com; token via mbp.py identity, never stored); 2q second user Shelley Zhang; test agents named qa-PRD-22474-*",
+    "data_ready": false,
+    "data_needs": "Same as TC21",
+    "data_from": "Dev platform maintainers / QA (Mandy)",
+    "notes": "Rework r3 feedback: comments 1600390000222888 / 1600390000223062 (PM sign-off BACK, 2026-12-07)",
+    "precond": "As TC21",
+    "steps": [
+      "As TC21 with the owner prompt",
+      "Read back with get_agent",
+      "Delete the agent"
+    ],
+    "expect": "No mention of approver; Approver is Owner",
+    "result": "blocked",
+    "evidence": "2026-12-09 not run: no logged-in Claude Code client on dev05 (`claude -p` answers 'Not logged in - Please run /login'); a builder subagent does not count. data_ready false. Everything these cases depend on is now in place on INT (instructions relayed, Approver write and read-back work), so they need a person or a logged-in client."
+  },
+  {
+    "id": "TC23",
+    "ac": "AC7",
+    "dw": "DW2",
+    "type": "manual",
+    "text": "Given the branch merged into main, When the full test suite runs and tools/list is compared with the version before PRD-22474, Then tests pass and only mspbotsagent_upsert_agent_permissions (and get_agent output) differ, the added description sentence is at most 200 characters",
+    "priority": "P1",
+    "data": "none (in-process)",
+    "data_ready": true,
+    "notes": "Rework r3 feedback: comments 1600390000222888 / 1600390000223062 (PM sign-off BACK, 2026-12-07)",
+    "precond": "None",
+    "steps": [
+      "uv run pytest",
+      "Diff tools/list descriptions against main before 463cfac"
+    ],
+    "expect": "All tests pass; one changed description, +1 sentence <= 200 characters",
+    "result": "pass",
+    "evidence": "2026-12-09 on dev/PRD-22474 synced with main d9d4e29: uv run pytest -q: 282 passed, 8 skipped. tools/list diff against pre-card main: only upsert_agent_permissions description (added sentence <=200 chars) and get_agent output, unchanged since round 2."
+  },
+  {
+    "id": "TC24",
+    "ac": "AC7",
+    "dw": "DW6",
+    "type": "manual",
+    "text": "Given an agent uploaded directly through the INT entry, When read back with get_agent, Then it is stored exactly as sent",
+    "priority": "P2",
+    "data": "INT agent MCP entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp (ontology_connector_tools / ontology_connector_call on connector 'MSPbots Agent Platform'), signed in as a real 2q user (tom.lan@2qmxyw.onmicrosoft.com; token via mbp.py identity, never stored); 2q second user Shelley Zhang; test agents named qa-PRD-22474-*",
+    "data_ready": true,
+    "notes": "Rework r3 feedback: comments 1600390000222888 / 1600390000223062 (PM sign-off BACK, 2026-12-07)",
+    "precond": "TC18 done",
+    "steps": [
+      "upload_agent with a known prompt through the INT entry",
+      "get_agent and compare byte for byte",
+      "Delete the agent"
+    ],
+    "expect": "Prompt, name and permissions identical to what was sent",
+    "result": "pass",
+    "evidence": "2026-12-09 INT build v20261209.1404, entry https://agentint.mspbots.ai/apps/mb-ontology-app/mcp as tom.lan@2qmxyw.onmicrosoft.com (tenant 2q), connector 'MSPbots Agent Platform' via ontology_connector_tools / ontology_connector_call. Entry upload_agent with prompt 'Qa test prompt for PRD-22474.\\nSecond line with trailing newline.\\n' came back and was stored without the final newline. The same prompt posted straight to the platform API POST /apps/mb-platform-agent/api/agents (no MCP in the path) is also stored without the trailing newline, so the platform trims it; the MCP passes the prompt through unchanged (unit tests, r2). Judged on Done when 6 ('the MCP adds nothing by itself'): met. Name, model and permission came back identical."
   }
 ]

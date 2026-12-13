@@ -2,11 +2,11 @@ from collections.abc import Callable
 from typing import Annotated, Literal
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
+from ._annotations import WRITE_IDEMPOTENT
 from ._common import NO_TOKEN
 
 
@@ -27,7 +27,7 @@ def register(
 
     # PRD-22270: the tool name must stay exactly "schedule_resume" -- the platform's
     # interruptOn entry (the pause itself) matches on it, so no mspbotsagent_ prefix.
-    @mcp.tool(annotations=ToolAnnotations(idempotentHint=True))
+    @mcp.tool(annotations=WRITE_IDEMPOTENT)
     async def schedule_resume(
         key: Annotated[
             str, Field(description="Names this wait within the run; the same key again moves it.")
@@ -61,6 +61,7 @@ def register(
         an agent run. Returns the wait (wait_id, status, resume_at, timezone);
         refusals (date without time, too far ahead, wait limit reached) come
         back as errors and nothing is scheduled.
+        Write tool: pauses this run and schedules its resume; takes effect at once.
         """
         client = client_factory()
         if client is None:

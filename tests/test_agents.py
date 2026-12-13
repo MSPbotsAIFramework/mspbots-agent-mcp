@@ -137,6 +137,8 @@ async def test_get_agent_projects_full_definition():
                 "toolCallLimit": None,
                 "recursionLimit": None,
                 "owners": [],
+                "createdBy": "user_lan",
+                "createdByLabel": "Lan Tom",
                 "policyError": False,
                 # Fields that must NOT leak: channel config, BYO-gateway, UI bookkeeping.
                 "msteams": {"app_id": "secret"},
@@ -173,6 +175,8 @@ async def test_get_agent_projects_full_definition():
         "toolCallLimit": None,
         "recursionLimit": None,
         "owners": [],
+        "createdBy": "user_lan",
+        "createdByLabel": "Lan Tom",
         "policyError": False,
         # PRD-22561: this stub answers the config read with the agent row, which has no
         # connectors/triggers sections, so the read degrades to nulls.
@@ -226,10 +230,9 @@ async def test_upload_agent_minimal_definition_succeeds_and_projects_response():
                 "steps": None,
                 "toolCallLimit": None,
                 "recursionLimit": None,
-                # Not part of createAgent's own response shape, but included here to prove
-                # the tool does not echo back anything beyond its own documented fields.
+                # PRD-22560: the creator id is projected; graphId is not part of the projection.
                 "graphId": "orchestrator",
-                "createdBy": "api-key",
+                "createdBy": "user_lan",
             },
         }
     )
@@ -246,6 +249,7 @@ async def test_upload_agent_minimal_definition_succeeds_and_projects_response():
         "prompt": "",
         "status": "ready",
         "active": False,
+        "createdBy": "user_lan",
         "steps": None,
         "toolCallLimit": None,
         "recursionLimit": None,

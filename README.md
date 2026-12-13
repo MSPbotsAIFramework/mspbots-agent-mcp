@@ -121,6 +121,7 @@ tool argument.
 | `mspbotsagent_get_connectors` | List every connector on the current tenant, returning each one's name, whether it is installed, and its connection status | none |
 | `mspbotsagent_list_connector_tools` | List one connector's tools **with their per-agent on/off switch state** (`enabled`); short by default, schemas on request | `agent_id`, `capability_id`, optional `include_schema`, `tool` |
 | `mspbotsagent_set_connector_tools` | Switch a connector's tools on/off for one agent (single or batch) | `agent_id`, `capability_id`, `tools[]`, `enabled` |
+| `mspbotsagent_try_connector_tool` | Call ONE read-only tool of a connector the agent uses, with the agent's own credentials and switches; result cut at 20000 characters (`truncated`); no run, no run credits, works on a switched-off agent | `agent_id`, `capability_id`, `tool`, optional `arguments` |
 | `mspbotsagent_list_connections` | List the tenant's installed apps with the key an agent package uses (`package_name`), connection health and each app's tool names; read-only, no credentials or URLs | `connector` (optional filter) |
 
 `mspbotsagent_get_connectors` is **tenant-scoped**: it takes no `agent_id` and
@@ -215,8 +216,8 @@ key is `agentId` throughout.
 | `mspbotsagent_get_agent_approval` | Read the human approval rules `approval` (array) | `agent_id` (required) |
 | `mspbotsagent_upsert_agent_approval` | Set/update the human approval rules (an empty array removes every approval gate); returns `{success, id, updatedAt}` | `agent_id` (required), `rules` (approval rule array) |
 | `mspbotsagent_update_agent` | **Write tool; edits the live agent.** A switched-off agent is changed at once. A switched-on agent is changed only after the person confirmed (PRD-22577): the first call writes nothing and returns the change list (before/after per part) with a one-time confirmation value; the client shows it and asks the person; a second call with `confirmation` applies exactly that change (single use, this agent and this change only, 10 minutes; refused if the agent changed in between). `dry_run` returns the change list for any agent and writes nothing. Effective from the agent's next run; recorded in its version history as made through the MCP connector, marked confirmed when a value was used. Changes instructions, name, description, a fixed list of settings and skills on/off; cannot switch the agent on/off. Instructions must end with the "How to write your final reply" section from the server instructions | `agent_id` (required), `name`, `description`, `instructions`, `settings` (`model`, `toolCallLimit`, `recursionLimit`, `maxRunTimeSeconds`, `creditBudgetPerRun`, `circuitBreakerMaxRuns`, `circuitBreakerWindowMinutes`, `allowReply`, `askMemory`), `skills` (`[{ref, enabled, type}]`), `version_note`, `dry_run`, `confirmation` — at least one change, or `confirmation` alone |
-| `mspbotsagent_list_versions` | Read only. An agent's versions, newest first: who, when, through what (Agent Hub, Agent Hub builder chat, MCP, API) and a summary of what changed; `confirmed: true` on a change applied with an update_agent confirmation value. Same history as the Versions list in Agent Hub; `version` is the input of `mspbotsagent_rollback_agent` | `agent_id` (required), `limit` (optional, default 20, max 100) |
-| `mspbotsagent_rollback_agent` | **Write tool; destructive.** Restores an earlier version as the agent's live configuration; recorded as a new version naming the person. Owners and the dev role only. Does not change the agent's on/off state and does not stop a run in progress. Repeating the call is safe (`changed: false` when the content is already equal) | `agent_id` (required), `version` (required, number from `mspbotsagent_list_versions`) |
+| `mspbotsagent_list_versions` | Read only. An agent's versions, newest first: who, when, through what (Agent Hub, Agent Hub builder chat, MCP, API) and a summary of what changed; `confirmed: true` on a change applied with an update_agent or rollback_agent confirmation value. Same history as the Versions list in Agent Hub; `version` is the input of `mspbotsagent_rollback_agent` | `agent_id` (required), `limit` (optional, default 20, max 100) |
+| `mspbotsagent_rollback_agent` | **Write tool; destructive.** Restores an earlier version as the agent's live configuration; recorded as a new version naming the person (`confirmed: true` when a confirmation value was used). On a switched-on agent the first call changes nothing: it returns the target version, the changed parts with before/after and a one-time confirmation value (one use, this agent and this target version, 10 minutes); the agent is rolled back only when the call is repeated with that value after the person confirmed. A switched-off agent is rolled back in one call; `dry_run` previews any agent. Owners and the dev role only. Does not change the agent's on/off state and does not stop a run in progress | `agent_id` (required), `version` (required on the first call, number from `mspbotsagent_list_versions`; optional with `confirmation`), `dry_run` (optional), `confirmation` (optional) |
 | `mspbotsagent_list_runs` | Read only. Recent runs of one agent (or the whole tenant), newest first, as text: status, start time, trigger kind (live, rehearsal, test), cost in credits, approvals waiting, and the ids `mspbotsagent_get_run` needs; each line ends with `link:` to the run on the agent page. Cost is read per run from the run detail, so it matches Agent Hub; "cost unavailable" means not known | `agent_id`, `status` (running, success, failed, waiting_approval, stopped), `since`, `until` (ISO time), `page`, `page_size` (all optional; default 10, max 20) |
 | `mspbotsagent_get_run` | Read only. One run as text: steps in order, the final reply in full (up to 8000 characters per call, line breaks kept; a longer reply ends with an `output truncated at N characters` note naming the `reply_offset` to read the next part), approvals waiting and their state, cost in credits, the error for a failed run, and a `Run page:` link to the run on the agent page. Secrets in step input, output and approval arguments are shown masked. A run of another tenant answers `not_found`. Cannot start, stop or decide anything | `agent_id`, `run_id`, `thread_id` (all required, from `mspbotsagent_list_runs`), `reply_offset` (optional, default 0: character to start the final reply at) |
 | `mspbotsagent_archive_agent` | **Write tool; destructive.** Archives a switched-off agent: it disappears from `mspbotsagent_list_agents` and the Agent Hub agents list and runs nothing; its versions, runs and usage/cost are kept and `mspbotsagent_get_agent` still returns it marked `archived`. Owners (and the dev role), or a workspace admin when the agent has no owner. A switched-on agent is refused ("switch it off in Agent Hub first"); the tool never switches an agent off. No restore. Repeating the call is safe (`changed: false`) | `agent_id` (required) |
@@ -486,6 +487,77 @@ empty reply:
 > one **signals a failed run with HTTP 200 + `{"success": false}`** rather than a
 > 4xx/5xx, so this tool checks the `success` field explicitly to avoid reading a failure
 > as "succeeded but said nothing".
+
+### Tool classes
+
+Every tool is classified as `Read` (`readOnlyHint: true`), `Write (additive)`
+(`readOnlyHint: false`, `destructiveHint: false`: creates or records something new, overwrites
+nothing) or `Write (destructive)` (`readOnlyHint: false`, `destructiveHint: true`: overwrites,
+removes or starts real runs). MCP clients use these hints to ask the person before a write.
+A new tool must be added here with its class; `tests/test_tool_annotations.py` fails
+otherwise. `Listed: no` tools are not registered today and keep their class for the day they are.
+
+| Tool | Class | Listed |
+|---|---|---|
+| `mspbotsagent_archive_agent` | Write (destructive) | yes |
+| `mspbotsagent_cancel_watch` | Write (destructive) | yes |
+| `mspbotsagent_chat_with_sop` | Write (destructive) | no |
+| `mspbotsagent_clear_sop_section` | Write (destructive) | yes |
+| `mspbotsagent_create_agent_skill` | Write (additive) | no |
+| `mspbotsagent_delete_agent_skill` | Write (destructive) | no |
+| `mspbotsagent_delete_trigger` | Write (destructive) | yes |
+| `mspbotsagent_get_agent` | Read | yes |
+| `mspbotsagent_get_agent_approval` | Read | yes |
+| `mspbotsagent_get_agent_evaluation` | Read | yes |
+| `mspbotsagent_get_agent_permissions` | Read | yes |
+| `mspbotsagent_get_agent_twilio_tenant_config` | Read | yes |
+| `mspbotsagent_get_connectors` | Read | yes |
+| `mspbotsagent_get_notification_recipients` | Read | yes |
+| `mspbotsagent_get_run` | Read | yes |
+| `mspbotsagent_get_sop_data_sources` | Read | yes |
+| `mspbotsagent_get_sop_name` | Read | yes |
+| `mspbotsagent_get_sop_procedure` | Read | no |
+| `mspbotsagent_get_sop_purpose` | Read | yes |
+| `mspbotsagent_get_sop_section_visibility` | Read | yes |
+| `mspbotsagent_get_sop_source` | Read | yes |
+| `mspbotsagent_get_trigger_catalog` | Read | yes |
+| `mspbotsagent_get_usage_overview` | Read | yes |
+| `mspbotsagent_list_agent_skills` | Read | no |
+| `mspbotsagent_list_agents` | Read | yes |
+| `mspbotsagent_list_connections` | Read | yes |
+| `mspbotsagent_list_connector_tools` | Read | yes |
+| `mspbotsagent_list_runs` | Read | yes |
+| `mspbotsagent_list_skills` | Read | yes |
+| `mspbotsagent_list_sops` | Read | yes |
+| `mspbotsagent_list_triggers` | Read | yes |
+| `mspbotsagent_list_versions` | Read | yes |
+| `mspbotsagent_list_watches` | Read | yes |
+| `mspbotsagent_propose_notification_recipients` | Write (additive) | yes |
+| `mspbotsagent_push_watch` | Write (destructive) | yes |
+| `mspbotsagent_rollback_agent` | Write (destructive) | yes |
+| `mspbotsagent_run_trigger` | Write (destructive) | yes |
+| `mspbotsagent_send_standard_event` | Write (destructive) | yes |
+| `mspbotsagent_set_agent_skill_enabled` | Write (destructive) | no |
+| `mspbotsagent_set_agent_twilio_tenant_config` | Write (destructive) | yes |
+| `mspbotsagent_set_connector_tools` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_data_sources` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_name` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_procedure` | Write (destructive) | no |
+| `mspbotsagent_set_sop_purpose` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_section_visibility` | Write (destructive) | yes |
+| `mspbotsagent_set_sop_source` | Write (destructive) | yes |
+| `mspbotsagent_teams_channel_preview` | Read | yes |
+| `mspbotsagent_teams_channel_send` | Write (additive) | yes |
+| `mspbotsagent_try_connector_tool` | Read | yes |
+| `mspbotsagent_update_agent` | Write (destructive) | yes |
+| `mspbotsagent_update_agent_skill_files` | Write (destructive) | no |
+| `mspbotsagent_upload_agent` | Write (additive) | yes |
+| `mspbotsagent_upsert_agent_approval` | Write (destructive) | yes |
+| `mspbotsagent_upsert_agent_evaluation` | Write (destructive) | yes |
+| `mspbotsagent_upsert_agent_permissions` | Write (destructive) | yes |
+| `mspbotsagent_upsert_trigger` | Write (destructive) | yes |
+| `mspbotsagent_validate_agent` | Read | yes |
+| `schedule_resume` | Write (additive) | yes |
 
 ## Quick Start
 

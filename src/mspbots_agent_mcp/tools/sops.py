@@ -157,7 +157,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     # matching entry in tests/test_tools.py, and the skipped tests in
     # tests/test_sops.py).
 
-    # @mcp.tool()
+    # @mcp.tool(annotations=WRITE_DESTRUCTIVE)  # PRD-22762: real model run; also import WRITE_DESTRUCTIVE from ._annotations
     async def mspbotsagent_chat_with_sop(
         sop_id: Annotated[
             int,
