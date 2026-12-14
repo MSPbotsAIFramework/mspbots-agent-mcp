@@ -1707,18 +1707,45 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     )
     async def mspbotsagent_archive_agent(
         agent_id: Annotated[str, Field(description="Switched-off agent to archive.")],
+        confirm: Annotated[
+            bool,
+            Field(description="Set true only after the person said yes to archiving this named agent."),
+        ] = False,
     ) -> str:
-        """Archive a switched-off agent: it disappears from the agent lists.
+        """Ask the person first: archives nothing unless confirm=true, set only after their yes.
 
-        WRITE TOOL. The agent no longer appears in mspbotsagent_list_agents or the
-        Agent Hub list and runs nothing; versions, runs and cost are kept, and
-        mspbotsagent_get_agent still returns it marked archived. Only a switched-off
-        agent can be archived (switch it off on the agent page first; this tool never does).
-        Owner, or a workspace admin if the agent has no owner. No restore.
+        WRITE TOOL. The agent disappears from mspbotsagent_list_agents
+        and the Agent Hub list (switched-off only); no restore. Versions, runs and cost are kept and
+        mspbotsagent_get_agent still returns it marked archived. Never switches an agent off.
         """
         client = client_factory()
         if client is None:
             return NO_TOKEN
+        if not confirm:  # PRD-22581 r4: stateless ask-first gate, nothing is changed
+            try:
+                agent = await _fetch_agent_data(client, agent_id)
+            except AgentError as e:
+                return e.to_envelope()
+            name = agent.get("name") or agent_id
+            if agent.get("archived"):
+                return dump_json(
+                    {"agent_id": agent_id, "archived": True, "changed": False,
+                     "message": f"Agent '{name}' is already archived; nothing was changed."}
+                )
+            return dump_json(
+                {
+                    "agent_id": agent_id,
+                    "agent_name": name,
+                    "switched_on": bool(agent.get("active")),
+                    "archived": False,
+                    "needs_confirmation": True,
+                    "message": (
+                        f"Nothing archived yet. Ask the person whether to archive '{name}' "
+                        f"(#{agent_id}); it leaves the agent lists and cannot be restored. "
+                        "Only after they say yes, call this tool again with confirm=true."
+                    ),
+                }
+            )
         try:
             reply = await client.post(f"/api/agents/{agent_id}/archive", {})
         except AgentError as e:
