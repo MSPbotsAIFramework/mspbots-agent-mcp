@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import date, datetime, timedelta, timezone as _tz
 from typing import Annotated
 
 from mcp.server.fastmcp import FastMCP
@@ -11,13 +12,30 @@ from ._annotations import WRITE_DESTRUCTIVE
 from ._common import NO_TOKEN
 
 _MAX_PAGE_SIZE = 200
+_MAX_EXPIRY_DAYS = 3650
+EXPIRY_DAYS_ERROR = f"expires_in_days must be a whole number of days from 1 to {_MAX_EXPIRY_DAYS}"
+
+
+def expiry_days_error(days) -> str | None:
+    """Error text for an invalid expires_in_days, or None (bool is an int in Python: refused)."""
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= _MAX_EXPIRY_DAYS:
+        return EXPIRY_DAYS_ERROR
+    return None
+
+
+def expires_at_from_days(days: int, today: date | None = None) -> str:
+    """PRD-22816: platform expiresAt (YYYY-MM-DD, end of that UTC day) for N days from the save."""
+    if (err := expiry_days_error(days)) is not None:
+        raise ValueError(err)
+    return ((today or datetime.now(_tz.utc).date()) + timedelta(days=days)).isoformat()
 
 
 def trigger_body(**fields) -> dict:
     """Map tool-style trigger fields (snake_case) to the platform's POST/PUT /api/tasks body.
 
     None values are dropped. Shared by upsert_trigger and upload_agent (PRD-22561) so both
-    speak one trigger shape.
+    speak one trigger shape. expires_in_days becomes the platform's absolute expiresAt date
+    (PRD-22816); the platform no longer reads a days value.
     """
     keys = {
         "agent_id": "agentId",
@@ -25,14 +43,17 @@ def trigger_body(**fields) -> dict:
         "prompt": "prompt",
         "type": "type",
         "enabled": "enabled",
-        "expires_in_days": "expiresInDays",
         "schedule": "schedule",
         "timezone": "timezone",
         "run": "run",
         "trigger_integration": "triggerIntegration",
         "trigger_events": "triggerEvents",
     }
-    return {keys[k]: v for k, v in fields.items() if v is not None}
+    days = fields.pop("expires_in_days", None)
+    body = {keys[k]: v for k, v in fields.items() if v is not None}
+    if days is not None:
+        body["expiresAt"] = expires_at_from_days(days)
+    return body
 
 
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
@@ -85,7 +106,13 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             bool | None, Field(description="Whether the trigger is active.")
         ] = None,
         expires_in_days: Annotated[
-            int | None, Field(description="Auto-expire after N days.")
+            int | None, Field(
+                    description=(
+                        "Auto-expire N days after this save (whole days, 1-3650; expires at the end "
+                        "of that UTC day). Omit: a new trigger gets the platform default (60 days); "
+                        "an update leaves the expiry unchanged."
+                    )
+                )
         ] = None,
         schedule: Annotated[
             str | None,
@@ -123,6 +150,10 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
           - "manual": runs only when someone starts it. Needs nothing beyond the
             common fields — no schedule, no integration, no events.
 
+        Expiry: `expires_in_days=N` makes the trigger expire at the end of the UTC day N days
+        after this call. Omit it: a new trigger gets the platform default (60 days), an update
+        leaves the expiry as it was.
+
         All optional on update; on create agent_id/name/prompt/type are required.
 
         Returns the created/updated trigger as JSON.
@@ -131,6 +162,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         client = client_factory()
         if client is None:
             return NO_TOKEN
+
+        if expires_in_days is not None and (err := expiry_days_error(expires_in_days)):
+            return f"Error: {err}"
 
         creating = task_id is None
 

@@ -1,0 +1,219 @@
+[
+  {
+    "id": "TC-TRGEXP-001",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given expires_in_days=7 on 2026-12-15, When the tool creates a trigger, Then the platform body has expiresAt 2026-12-22 and no expiresInDays.",
+    "precond": "Mocked platform client; today frozen to 2026-12-15 (UTC).",
+    "steps": [
+      "Call mspbotsagent_upsert_trigger with agent_id, name, prompt, type=manual, expires_in_days=7.",
+      "Read the body sent to POST /api/tasks."
+    ],
+    "expect": "Body contains expiresAt '2026-12-22' and does not contain expiresInDays.",
+    "priority": "P1",
+    "data": "none (mocked client)",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_trigger_expiry.py::test_create_sends_expires_at"
+    ],
+    "evidence": "uv run pytest -q: 326 passed, 8 skipped (dev04, 2026-12-15); test_create_sends_expires_at"
+  },
+  {
+    "id": "TC-TRGEXP-002",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "auto",
+    "text": "Given task_id and expires_in_days=30 on 2026-12-15, When the tool updates, Then the PUT body has expiresAt 2027-01-14.",
+    "precond": "Mocked platform client; today frozen to 2026-12-15 (UTC).",
+    "steps": [
+      "Call mspbotsagent_upsert_trigger with task_id and expires_in_days=30.",
+      "Read the body sent to PUT /api/tasks/<id>."
+    ],
+    "expect": "Body is {expiresAt: '2027-01-14'} only.",
+    "priority": "P1",
+    "data": "none (mocked client)",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_trigger_expiry.py::test_update_sends_expires_at"
+    ],
+    "evidence": "uv run pytest -q: 326 passed, 8 skipped (dev04, 2026-12-15); test_update_sends_expires_at"
+  },
+  {
+    "id": "TC-TRGEXP-003",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "auto",
+    "text": "Given no expires_in_days, When the tool creates or updates, Then the body has neither expiresAt nor expiresInDays.",
+    "precond": "Mocked platform client.",
+    "steps": [
+      "Create a trigger without expires_in_days and read the POST body.",
+      "Update a trigger (name only) and read the PUT body."
+    ],
+    "expect": "Neither body contains expiresAt or expiresInDays.",
+    "priority": "P1",
+    "data": "none (mocked client)",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_trigger_expiry.py::test_omitted_sends_no_expiry"
+    ],
+    "evidence": "uv run pytest -q: 326 passed, 8 skipped (dev04, 2026-12-15); test_omitted_sends_nothing"
+  },
+  {
+    "id": "TC-TRGEXP-004",
+    "ac": "AC4",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given expires_in_days of 0, -3, 3651 or True, When the tool is called, Then it returns the error and makes no platform call.",
+    "precond": "Mocked platform client that records calls.",
+    "steps": [
+      "Call the tool once for each value: 0, -3, 3651, True."
+    ],
+    "expect": "Each reply is 'Error: expires_in_days must be a whole number of days from 1 to 3650'; the client recorded no call.",
+    "priority": "P1",
+    "data": "none (mocked client)",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_trigger_expiry.py::test_invalid_days_refused"
+    ],
+    "evidence": "uv run pytest -q: 326 passed, 8 skipped (dev04, 2026-12-15); test_invalid_days_refused[0,-3,3651]+test_bool_refused_by_helper"
+  },
+  {
+    "id": "TC-TRGEXP-005",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given 23:59:59 UTC on 2026-12-31 and expires_in_days=1, Then expiresAt is 2027-01-01.",
+    "precond": "Clock frozen to 2026-12-31T23:59:59Z.",
+    "steps": [
+      "Compute the body for expires_in_days=1."
+    ],
+    "expect": "expiresAt is '2027-01-01'.",
+    "priority": "P2",
+    "data": "none",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_trigger_expiry.py::test_utc_day_rollover"
+    ],
+    "evidence": "uv run pytest -q: 326 passed, 8 skipped (dev04, 2026-12-15); test_year_rollover"
+  },
+  {
+    "id": "TC-TRGEXP-006",
+    "ac": "AC4",
+    "dw": "DW1",
+    "type": "auto",
+    "text": "Given an upload whose trigger has expires_in_days=0, Then validation refuses it naming triggers[0]; with 7 the trigger body has expiresAt.",
+    "precond": "Mocked client; today frozen to 2026-12-15.",
+    "steps": [
+      "Run validate_triggers with a trigger carrying expires_in_days=0.",
+      "Upload with expires_in_days=7 and read the POST /api/tasks body for the trigger."
+    ],
+    "expect": "First: error text starts with 'triggers[0]'; nothing created. Second: body has expiresAt '2026-12-22'.",
+    "priority": "P1",
+    "data": "none (mocked client)",
+    "data_ready": true,
+    "result": "pass",
+    "tests": [
+      "tests/test_trigger_expiry.py::test_upload_validates_and_converts"
+    ],
+    "evidence": "uv run pytest -q: 326 passed, 8 skipped (dev04, 2026-12-15); test_upload_validation_and_body"
+  },
+  {
+    "id": "TC-TRGEXP-007",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "On INT, create a trigger with expires_in_days=7, Then the agent page expiry and endTime are 7 days after the save date.",
+    "precond": "Tenant 2q, tenant API key through the MCP; agent 'VM-TEST PRD-22816 1' created by the case and deleted at the end (identity: mbp.py identity as admin for the agent page).",
+    "steps": [
+      "Create the agent with the MCP.",
+      "Call mspbotsagent_upsert_trigger with expires_in_days=7 and note the UTC save date.",
+      "Call mspbotsagent_list_triggers and read endTime.",
+      "Open the agent page and read the trigger expiry."
+    ],
+    "expect": "endTime is <save date + 7 days>T23:59:59.999Z and the agent page shows that date.",
+    "priority": "P1",
+    "data": "2q tenant API key; agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT after review-leg merge and publish; dev cannot reach an INT build with this change. Run by the INT test leg."
+  },
+  {
+    "id": "TC-TRGEXP-008",
+    "ac": "AC2",
+    "dw": "DW2",
+    "type": "manual",
+    "text": "On INT, update that trigger with expires_in_days=30, Then the expiry becomes 30 days after the update date.",
+    "precond": "Trigger from TC-TRGEXP-007.",
+    "steps": [
+      "Call upsert_trigger with task_id and expires_in_days=30; note the UTC date.",
+      "Read endTime with list_triggers and on the agent page."
+    ],
+    "expect": "endTime is <update date + 30 days>T23:59:59.999Z.",
+    "priority": "P1",
+    "data": "2q tenant API key; trigger from TC-TRGEXP-007",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT after review-leg merge and publish; dev cannot reach an INT build with this change. Run by the INT test leg."
+  },
+  {
+    "id": "TC-TRGEXP-009",
+    "ac": "AC3",
+    "dw": "DW3",
+    "type": "manual",
+    "text": "On INT, create a trigger without the field, Then endTime is 60 days after the save date; updating only its name leaves endTime unchanged.",
+    "precond": "Agent from TC-TRGEXP-007.",
+    "steps": [
+      "Create a trigger without expires_in_days; note the UTC date; read endTime.",
+      "Update only the name; read endTime again."
+    ],
+    "expect": "First endTime is <save date + 60 days>T23:59:59.999Z; second endTime is identical.",
+    "priority": "P1",
+    "data": "2q tenant API key; agent from TC-TRGEXP-007",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT after review-leg merge and publish; dev cannot reach an INT build with this change. Run by the INT test leg."
+  },
+  {
+    "id": "TC-TRGEXP-010",
+    "ac": "AC4",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "On INT, call with expires_in_days=0, Then the tool returns the error and the agent's trigger count does not change.",
+    "precond": "Agent from TC-TRGEXP-007.",
+    "steps": [
+      "Count triggers with list_triggers.",
+      "Call upsert_trigger with expires_in_days=0.",
+      "Count again."
+    ],
+    "expect": "Reply is the expires_in_days error; both counts are equal.",
+    "priority": "P2",
+    "data": "2q tenant API key; agent from TC-TRGEXP-007",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT after review-leg merge and publish; dev cannot reach an INT build with this change. Run by the INT test leg."
+  },
+  {
+    "id": "TC-TRGEXP-011",
+    "ac": "AC1",
+    "dw": "DW1",
+    "type": "manual",
+    "text": "On INT, upload_agent with a trigger carrying expires_in_days=7, Then that trigger's endTime is 7 days after the save date.",
+    "precond": "Tenant 2q tenant API key; the uploaded agent 'VM-TEST PRD-22816 2' is deleted at the end.",
+    "steps": [
+      "Call mspbotsagent_upload_agent with name, model and triggers=[{name, prompt, type:'manual', expires_in_days:7}]; note the UTC date.",
+      "Read the trigger endTime with list_triggers."
+    ],
+    "expect": "endTime is <save date + 7 days>T23:59:59.999Z.",
+    "priority": "P1",
+    "data": "2q tenant API key; agent created by the case",
+    "data_ready": true,
+    "result": "untested",
+    "evidence": "Not run in dev: needs INT after review-leg merge and publish; dev cannot reach an INT build with this change. Run by the INT test leg."
+  }
+]

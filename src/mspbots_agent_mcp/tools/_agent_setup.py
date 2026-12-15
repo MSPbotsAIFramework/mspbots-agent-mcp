@@ -8,6 +8,8 @@ in the allowed trigger keys.
 
 from typing import Any
 
+from .triggers import expiry_days_error
+
 MAX_CONNECTORS = 20
 MAX_TRIGGERS = 10
 TRIGGER_TYPES = ("recurring", "event", "manual")
@@ -89,6 +91,8 @@ def validate_triggers(triggers: list[Any], catalog: list[dict] | None) -> str | 
         for field in ("name", "prompt"):
             if not isinstance(t.get(field), str) or not t[field].strip():
                 return f"{where}: {field} is required."
+        if t.get("expires_in_days") is not None and (err := expiry_days_error(t["expires_in_days"])):
+            return f"{where}: {err}."
         ttype = t.get("type")
         if ttype not in TRIGGER_TYPES:
             return f"{where}: type must be 'recurring', 'event' or 'manual'."
