@@ -15,6 +15,7 @@ import pytest
 from _links import LinkMixin
 from mcp.server.fastmcp import FastMCP
 
+from mspbots_agent_mcp.tools import agents
 from mspbots_agent_mcp.tools.agents import register
 
 
@@ -158,6 +159,7 @@ async def test_get_agent_projects_full_definition():
 
     assert payload == {
         "url": "https://int.example.test/apps/mb-platform-agent/next/agent/agt_01HX0001",
+        "tenant": {"id": "t-test", "name": None},
         "id": "agt_01HX0001",
         "name": "Onboarding Agent",
         "description": "Handles new client intake",
@@ -242,6 +244,7 @@ async def test_upload_agent_minimal_definition_succeeds_and_projects_response():
 
     assert payload == {
         "url": "https://int.example.test/apps/mb-platform-agent/next/agent/agt_new01",
+        "tenant": {"id": "t-test", "name": None},
         "id": "agt_new01",
         "name": "qa-PRD-22084-upload-1",
         "description": "",
@@ -354,3 +357,13 @@ async def test_missing_credentials_returns_not_configured_envelope_for_all_three
         result = await mcp.call_tool(name, args)
         payload = json.loads(result[0][0].text)
         assert payload["error"]["code"] == "not_configured", name
+
+
+def test_tenant_of_prefers_the_platform_and_falls_back_to_the_client():
+    """PRD-22732 TC-FDEAG-008: get_agent / upload_agent results carry the tenant they ran in."""
+    class C:
+        tenant_id = "tA"
+
+    assert agents._tenant_of({"tenant": {"id": "tB", "name": "B"}}, C()) == {"id": "tB", "name": "B"}
+    assert agents._tenant_of({"tenant": {"name": "no id"}}, C()) == {"id": "tA", "name": None}
+    assert agents._tenant_of({}, C()) == {"id": "tA", "name": None}
