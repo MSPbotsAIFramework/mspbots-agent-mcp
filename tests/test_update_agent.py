@@ -174,7 +174,7 @@ def test_long_instruction_changes_are_capped_at_200_lines():
 async def test_switched_off_agent_is_written_in_the_one_call():
     reply = {"success": True, "data": {**APPLIED["data"], "confirmed": False, "skills": []}}
     out = json.loads(await call(FakeClient(reply=reply), agent_id="a1", settings={"toolCallLimit": 30}))
-    assert out == {"url": "https://int.example.test/apps/mb-platform-agent/next/agent/a1", "confirmed": False, "agent": {"id": "a1", "toolCallLimit": 30}, "version": 8}
+    assert out == {"url": "https://int.example.test/apps/mb-platform-agent/next/agent/a1", "confirmed": False, "tenant": {"id": "t-test", "name": None}, "agent": {"id": "a1", "toolCallLimit": 30}, "version": 8}
 
 
 @pytest.mark.asyncio
@@ -260,3 +260,13 @@ async def test_prd_22717_plain_instructions_pass_through_unchanged():
     client = FakeClient(reply=_applied_with_prompt("Line one\n\nLine two\n"))
     out = json.loads(await call(client, agent_id="a1", instructions="Line one\n\nLine two\n"))
     assert out["agent"]["prompt"] == "Line one\n\nLine two\n"
+
+
+@pytest.mark.asyncio
+async def test_applied_result_names_the_tenant_from_the_platform_or_the_client():
+    """PRD-22732 TC-FDEAG-008: the result says which tenant it ran in."""
+    from_platform = {"success": True, "data": {**APPLIED["data"], "agent": {"id": "a1", "tenant": {"id": "tA", "name": "Tenant A"}}}}
+    out = json.loads(await call(FakeClient(reply=from_platform), agent_id="a1", settings={"toolCallLimit": 30}))
+    assert out["tenant"] == {"id": "tA", "name": "Tenant A"}
+    out = json.loads(await call(FakeClient(), agent_id="a1", settings={"toolCallLimit": 30}))
+    assert out["tenant"] == {"id": "t-test", "name": None}

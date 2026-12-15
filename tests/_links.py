@@ -4,6 +4,8 @@ PAGE = "https://int.example.test/apps/mb-platform-agent/next/agent"
 
 
 class LinkMixin:
+    tenant_id = "t-test"
+
     def agent_url(self, agent_id):
         return f"{PAGE}/{agent_id}"
 

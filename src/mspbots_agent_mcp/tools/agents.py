@@ -120,6 +120,15 @@ _AGENT_UPLOAD_RESPONSE_FIELDS = (
 )
 
 
+def _tenant_of(data: Any, client: Any) -> dict:
+    """PRD-22732: the tenant a result ran in. The platform's own `tenant` (id + name) wins; an older
+    platform that sends none falls back to the tenant id this client already holds, name unknown."""
+    tenant = data.get("tenant") if isinstance(data, dict) else None
+    if isinstance(tenant, dict) and tenant.get("id"):
+        return {"id": tenant["id"], "name": tenant.get("name")}
+    return {"id": client.tenant_id, "name": None}
+
+
 def _normalize_legacy_tool_keys(keys: Any) -> Any:
     """Rename legacy bare tool ids (download, upload_artifact) to the current
     `artifact`, mirroring mb-platform-agent's withCurrentToolKeys(). A key
@@ -1172,6 +1181,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         except AgentError as e:
             return e.to_envelope()
         detail = {field: data.get(field) for field in _AGENT_DETAIL_FIELDS}
+        detail["tenant"] = _tenant_of(data, client)
         # PRD-22561: connectors and triggers come from the config read, only after the agent
         # read above succeeded (so another tenant's id still ends in the not-found error). A
         # failing config read degrades to nulls, it does not fail the call.
@@ -1301,6 +1311,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return error_envelope("invalid_argument", message or "Agent was not created", False)
         data = result.get("data") or {}
         out = {field: data.get(field) for field in _AGENT_UPLOAD_RESPONSE_FIELDS}
+        out["tenant"] = _tenant_of(data, client)
 
         # PRD-22561: apply the validated selection one by one. The agent already exists and is off;
         # a failure is reported, never retried (the upload is not idempotent) and never rolled back.
@@ -1563,7 +1574,11 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         if not data.get("applied"):
             return f"{_render_change_list(data, agent_id)}\nAgent page: {client.agent_url(agent_id)}"
 
-        out: dict = {"confirmed": bool(data.get("confirmed")), "url": client.agent_url(agent_id)}
+        out: dict = {
+            "confirmed": bool(data.get("confirmed")),
+            "url": client.agent_url(agent_id),
+            "tenant": _tenant_of(data.get("agent") or data, client),
+        }
         if data.get("agent") is not None:
             # PRD-22717: never pass on the platform's internal builder prompt or a person's identity
             out["agent"] = public_agent(data["agent"])

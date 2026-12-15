@@ -101,6 +101,11 @@ class AgentClient:
         # key and then runs the call as that person (owner / dev-role gate, creator, history actor).
         self._acting_user_id = acting_user_id
 
+    @property
+    def tenant_id(self) -> str:
+        """The tenant this client's key is for (X-MSP-Tenant-Id)."""
+        return self._tenant_id
+
     def agent_url(self, agent_id: str) -> str:
         """PRD-22710: the agent's Headless page on the host this call runs against."""
         return f"{self._base_url}{_AGENT_PAGE}/{quote(str(agent_id), safe='')}"

@@ -248,6 +248,8 @@ agent row.
 | `mspbotsagent_validate_agent` | Check an agent package before uploading it: runs every check `upload_agent` runs before creating an agent and returns the same error text (a missing connector is named; a taken name too), or `valid: true`; read-only, nothing is created | same as `mspbotsagent_upload_agent` |
 | `mspbotsagent_list_skills` | List the skills available to agents in the tenant (MSPbots and the tenant's own): name, scope, one-line description, enabled; read-only | none |
 
+`get_agent`, `upload_agent` and `update_agent` results carry `tenant` (`id`, and `name` when the platform sends it): the tenant the call ran in.
+
 `permission`/`interrupt_on` accept the same shapes as the agent-policy tools above;
 omitting both lands the new agent on the platform's restricted default permission,
 not full autonomy. There is no `msteams`, `twilio`, `baseUrl` or `apiKey`
