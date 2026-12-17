@@ -1,0 +1,271 @@
+[
+ {
+  "id": "TC-FORMS-001",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "auto",
+  "text": "Given the platform returns forms, When mspbotsagent_list_forms is called, Then it reads GET /api/tasks/forms with no other parameter and returns one row per form with id, name (the platform title) and status.",
+  "precond": "Mocked platform client; no network.",
+  "steps": [
+   "Call mspbotsagent_list_forms with a fake client returning {success:true,data:{list:[{id:'f1',title:'Onboarding',status:'published'}]}}.",
+   "Read the recorded request and the reply."
+  ],
+  "expect": "One GET to /api/tasks/forms without query parameters; reply rows are [{id:'f1',name:'Onboarding',status:'published'}].",
+  "priority": "P1",
+  "data": "none (mocked client)",
+  "data_ready": true,
+  "tests": [
+   "tests/test_list_forms.py::test_rows"
+  ]
+ },
+ {
+  "id": "TC-FORMS-002",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "auto",
+  "text": "Given no form, a platform error or no token, When list_forms is called, Then it returns an empty list, the platform error envelope or the no-token message respectively.",
+  "precond": "Mocked platform client; no network.",
+  "steps": [
+   "Call with an empty list, with a client raising AgentError(502), and with no client."
+  ],
+  "expect": "Empty list reply; error envelope carrying the platform text; the usual no-token text.",
+  "priority": "P1",
+  "data": "none (mocked client)",
+  "data_ready": true,
+  "tests": [
+   "tests/test_list_forms.py::test_empty",
+   "tests/test_list_forms.py::test_error",
+   "tests/test_list_forms.py::test_no_token"
+  ]
+ },
+ {
+  "id": "TC-FORMS-003",
+  "ac": "AC1",
+  "dw": "DW1",
+  "type": "manual",
+  "text": "Given the INT tenant has forms, When list_forms is called in Claude through the connector, Then the ids and names equal the form picker of Agent Hub's trigger editor for the same tenant.",
+  "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools. Tenant has at least one form.",
+  "steps": [
+   "In Claude call mspbotsagent_list_forms.",
+   "In Agent Hub open any agent's trigger editor, choose type 'MSPbots Forms' and open the form picker.",
+   "Compare the two lists."
+  ],
+  "expect": "Same forms (id/title) in both; none missing, none extra.",
+  "priority": "P1",
+  "data": "INT tenant forms; 2q tenant not needed",
+  "data_ready": false,
+  "result": "untested",
+  "data_needs": "one published test form in the INT tenant's app-forms (the case does not create forms)",
+  "data_from": "Tom Lan (app-forms owner contact)"
+ },
+ {
+  "id": "TC-FORMS-004",
+  "ac": "AC2",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given form_ids and trigger_integration mspbots-forms, When upsert_trigger creates an event trigger, Then the POST body has triggerFilter {formIds:[...]} and no clientRequired key, and nothing sets enabled.",
+  "precond": "Mocked platform client; no network.",
+  "steps": [
+   "Call upsert_trigger with agent_id, name, prompt, type=event, trigger_integration=mspbots-forms, trigger_events=['response.executed'], form_ids=['f1'].",
+   "Read the POST /api/tasks body."
+  ],
+  "expect": "Body contains triggerFilter {formIds:['f1']}, triggerIntegration 'mspbots-forms', no clientRequired, no enabled.",
+  "priority": "P1",
+  "data": "none (mocked client)",
+  "data_ready": true,
+  "tests": [
+   "tests/test_trigger_forms.py::test_create_sends_filter"
+  ]
+ },
+ {
+  "id": "TC-FORMS-005",
+  "ac": "AC2",
+  "dw": "DW2",
+  "type": "auto",
+  "text": "Given client_required true or false, When the trigger is created, Then triggerFilter carries clientRequired true only when asked, and client_required without form_ids is refused before any platform call.",
+  "precond": "Mocked platform client; no network.",
+  "steps": [
+   "Create with form_ids and client_required=true; read body.",
+   "Call with client_required=true and no form_ids on create and on update."
+  ],
+  "expect": "First body has {formIds:[..],clientRequired:true}; the second call returns 'Error: client_required needs form_ids' and the client records no call.",
+  "priority": "P1",
+  "data": "none (mocked client)",
+  "data_ready": true,
+  "tests": [
+   "tests/test_trigger_forms.py::test_client_required",
+   "tests/test_trigger_forms.py::test_client_required_needs_forms"
+  ]
+ },
+ {
+  "id": "TC-FORMS-006",
+  "ac": "AC2",
+  "dw": "DW2",
+  "type": "manual",
+  "text": "Given a form id from list_forms, When upsert_trigger creates a MSPbots Forms trigger on the test agent, Then Agent Hub's trigger editor shows that trigger with that form selected and the trigger is off.",
+  "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools. One form id from step TC-FORMS-003.",
+  "steps": [
+   "In Claude call upsert_trigger: type=event, trigger_integration=mspbots-forms, trigger_events=['response.executed'], form_ids=[<id>] on the test agent.",
+   "Open the agent in Agent Hub, Triggers tab, open the trigger."
+  ],
+  "expect": "Reply is the created trigger; the editor shows the form selected; the trigger is paused (created by API).",
+  "priority": "P1",
+  "data": "one published test form in the INT tenant's app-forms (the case does not create forms)",
+  "data_ready": false,
+  "result": "untested",
+  "data_needs": "one published test form in the INT tenant's app-forms (the case does not create forms)",
+  "data_from": "Tom Lan (app-forms owner contact)"
+ },
+ {
+  "id": "TC-FORMS-007",
+  "ac": "AC3",
+  "dw": "DW3",
+  "type": "auto",
+  "text": "Given task_id and form_ids, When upsert_trigger updates, Then the PUT body is only triggerFilter {formIds:[...]}.",
+  "precond": "Mocked platform client; no network.",
+  "steps": [
+   "Call upsert_trigger with task_id and form_ids=['f2'].",
+   "Read the PUT body."
+  ],
+  "expect": "Body is exactly {triggerFilter:{formIds:['f2']}}.",
+  "priority": "P1",
+  "data": "none (mocked client)",
+  "data_ready": true,
+  "tests": [
+   "tests/test_trigger_forms.py::test_update_sends_filter_only"
+  ]
+ },
+ {
+  "id": "TC-FORMS-008",
+  "ac": "AC3",
+  "dw": "DW3",
+  "type": "manual",
+  "text": "Given the trigger of TC-FORMS-006, When upsert_trigger is called again on it with another form's id, Then Agent Hub shows the new form selected.",
+  "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools. A second form id (two forms in the tenant).",
+  "steps": [
+   "In Claude call upsert_trigger with task_id and form_ids=[<other id>].",
+   "Reload the trigger editor in Agent Hub."
+  ],
+  "expect": "The editor shows only the new form; the trigger is still off.",
+  "priority": "P1",
+  "data": "two published test forms in the INT tenant",
+  "data_ready": false,
+  "result": "untested",
+  "data_needs": "one published test form in the INT tenant's app-forms (the case does not create forms)",
+  "data_from": "Tom Lan (app-forms owner contact)"
+ },
+ {
+  "id": "TC-FORMS-009",
+  "ac": "AC4",
+  "dw": "DW4",
+  "type": "manual",
+  "text": "Given a person switched the agent and the trigger on in Agent Hub, When a test submission of the chosen form is made, Then a run of the agent starts; a submission of a different form starts none.",
+  "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools. Trigger with form A selected; a person switches agent and trigger on (the connector cannot).",
+  "steps": [
+   "A person switches the agent and the trigger on in Agent Hub.",
+   "Submit a test response of form A; check the agent's runs.",
+   "Submit a test response of form B; check the agent's runs again."
+  ],
+  "expect": "One new run after form A; no new run after form B.",
+  "priority": "P1",
+  "data": "two published test forms; a person with Agent Hub access to switch on",
+  "data_ready": false,
+  "result": "untested",
+  "data_needs": "one published test form in the INT tenant's app-forms (the case does not create forms)",
+  "data_from": "Tom Lan (app-forms owner contact)"
+ },
+ {
+  "id": "TC-FORMS-010",
+  "ac": "AC5",
+  "dw": "DW5",
+  "type": "auto",
+  "text": "Given the platform refuses a Forms trigger with no form, When upsert_trigger is called without form_ids, Then the reply carries the platform's plain text and the tool makes exactly one platform call that is not retried.",
+  "precond": "Mocked platform client; no network.",
+  "steps": [
+   "Fake client raises AgentError(400,'Select at least one form for a MSPbots Forms trigger') on POST.",
+   "Call upsert_trigger create without form_ids, and with form_ids=[]."
+  ],
+  "expect": "Reply contains 'Select at least one form for a MSPbots Forms trigger' in the error envelope; one POST per call.",
+  "priority": "P1",
+  "data": "none (mocked client)",
+  "data_ready": true,
+  "tests": [
+   "tests/test_trigger_forms.py::test_no_form_refusal_passthrough"
+  ]
+ },
+ {
+  "id": "TC-FORMS-011",
+  "ac": "AC5",
+  "dw": "DW5",
+  "type": "manual",
+  "text": "Given the connector, When upsert_trigger creates a MSPbots Forms trigger with no form, Then it is refused with the platform's plain reason and the agent has no new trigger.",
+  "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools.",
+  "steps": [
+   "Count the agent's triggers with list_triggers.",
+   "Call upsert_trigger type=event, trigger_integration=mspbots-forms, trigger_events=['response.executed'] with no form_ids.",
+   "Count again."
+  ],
+  "expect": "Reply says 'Select at least one form for a MSPbots Forms trigger'; count unchanged.",
+  "priority": "P1",
+  "data": "none (case needs no form)",
+  "data_ready": true,
+  "result": "untested"
+ },
+ {
+  "id": "TC-FORMS-012",
+  "ac": "AC6",
+  "dw": "DW6",
+  "type": "auto",
+  "text": "Given form_ids together with trigger_conditions, When the platform refuses, Then the reply carries its plain reason and nothing else is sent.",
+  "precond": "Mocked platform client; needs the trigger_conditions parameter that PRD-22773 adds.",
+  "steps": [
+   "Fake client raises AgentError(400,'A trigger cannot have both triggerConditions and a Forms triggerFilter set').",
+   "Call upsert_trigger with form_ids and trigger_conditions."
+  ],
+  "expect": "Reply contains the platform text; the body had both triggerFilter and triggerConditions.",
+  "priority": "P1",
+  "data": "none (mocked client)",
+  "data_ready": true,
+  "tests": [
+   "tests/test_trigger_forms.py::test_filter_with_conditions_refusal_passthrough"
+  ]
+ },
+ {
+  "id": "TC-FORMS-013",
+  "ac": "AC6",
+  "dw": "DW6",
+  "type": "manual",
+  "text": "Given the connector with PRD-22773 live on INT, When upsert_trigger sends a form filter and trigger conditions on one trigger, Then it is refused with the platform's plain reason and nothing is saved.",
+  "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools. PRD-22773 (trigger_conditions) deployed to INT.",
+  "steps": [
+   "Count the agent's triggers.",
+   "Call upsert_trigger type=event, trigger_integration=mspbots-forms, form_ids=[<id>] and a trigger_conditions group.",
+   "Count again."
+  ],
+  "expect": "Reply says a trigger cannot have both conditions and a Forms filter; count unchanged.",
+  "priority": "P1",
+  "data": "one published test form in the INT tenant",
+  "data_ready": false,
+  "result": "untested",
+  "data_needs": "one published test form in the INT tenant's app-forms (the case does not create forms)",
+  "data_from": "Tom Lan (app-forms owner contact)"
+ },
+ {
+  "id": "TC-FORMS-014",
+  "ac": "AC7",
+  "dw": "DW1",
+  "type": "auto",
+  "text": "Given the server tool list, Then mspbotsagent_list_forms exists with readOnlyHint, upsert_trigger accepts form_ids and client_required, and list_forms' description is at most 500 characters and says to call it before upsert_trigger for a Forms trigger.",
+  "precond": "Test snapshot, no network.",
+  "steps": [
+   "Run the tool-list snapshot test."
+  ],
+  "expect": "Tool set, annotations, parameter names and the description budget all match.",
+  "priority": "P2",
+  "data": "none",
+  "data_ready": true,
+  "tests": [
+   "tests/test_tools.py::test_tools_list_snapshot"
+  ]
+ }
+]
