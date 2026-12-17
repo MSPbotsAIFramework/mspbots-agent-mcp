@@ -125,6 +125,10 @@ EXPECTED_TOOLS = {
     "mspbotsagent_create_agent_skill": ({"agent_id"}, set()),
     "mspbotsagent_update_agent_skill_files": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_delete_agent_skill": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
+    # subagents (PRD-22855)
+    "mspbotsagent_list_subagents": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_add_subagent": ({"agent_id"}, set()),
+    "mspbotsagent_remove_subagent": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
 }
 
 
@@ -273,7 +277,8 @@ async def test_service_instructions_present_and_bounded():
     mcp = create_mcp_server(Settings())
     assert mcp.instructions
     # PRD-22469: raised from 1500 to fit the "output for people" rule; PRD-22474: to 4200 for the approver paragraph (about 0.8k).
-    assert len(mcp.instructions) <= 4200
+    # PRD-22855: to 4300 for one sentence on the subagent tools.
+    assert len(mcp.instructions) <= 4300
 
 
 @pytest.mark.parametrize(

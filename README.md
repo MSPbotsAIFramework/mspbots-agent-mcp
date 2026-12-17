@@ -393,6 +393,29 @@ files, 256 KB each.
 > Backing endpoints: `GET /api/agents/:id/skills`, `GET /api/agents/:id/skills/:ref/files`,
 > `POST /api/agents/:id/skill-changes` (mb-platform-agent; release the platform first).
 
+### Agent subagents
+
+A subagent is another agent of the same tenant that an agent can hand work to (Agent Hub stores
+it as `agents/agent-<delegate id>.md` pointing at the delegate's assistant). Adding and removing
+follow the `mspbotsagent_update_agent` rule (PRD-22577): a switched-off agent is changed at once;
+on a switched-on agent the first call changes nothing and returns the change list with a one-time
+confirmation value, and a second call with `confirmation` applies exactly that change. Each applied
+add or remove is one entry in the agent's version history made by the signed-in person (marked
+confirmed when a value was used), so `mspbotsagent_list_versions` shows it and
+`mspbotsagent_rollback_agent` can undo it. The delegate's own instructions are not written here
+(use `mspbotsagent_update_agent` on the delegate). The platform's refusals reach Claude as plain
+text: delegate not found or in another tenant, delegate without assistant, the agent itself, a name
+that is not a subagent, and an agent the signed-in person may not change.
+
+| Tool | What it does | Parameters |
+|---|---|---|
+| `mspbotsagent_list_subagents` | List the agent's subagents: `file`, the delegate (`id`, `name`) and description; read-only | `agent_id` |
+| `mspbotsagent_add_subagent` | Add another agent of the tenant as a subagent | `agent_id`, `delegate_agent_id` (required on the first call), `dry_run`, `confirmation` |
+| `mspbotsagent_remove_subagent` | Remove one subagent; the delegate is not touched | `agent_id`, `name` (the `file` from the list; required on the first call), `dry_run`, `confirmation` |
+
+> Backing endpoints: `GET /api/agents/:id/subagents`, `POST /api/agents/:id/subagent-changes`
+> (mb-platform-agent; release the platform first: before that, add and remove answer a not-found error and list still works).
+
 ### SOP library (list + synchronous chat)
 
 > 🚫 **`mspbotsagent_chat_with_sop` is currently not exposed.** Its `@mcp.tool`
@@ -485,6 +508,7 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 
 | Tool | Class | Listed |
 |---|---|---|
+| `mspbotsagent_add_subagent` | Write (additive) | yes |
 | `mspbotsagent_archive_agent` | Write (destructive) | yes |
 | `mspbotsagent_cancel_watch` | Write (destructive) | yes |
 | `mspbotsagent_chat_with_sop` | Write (destructive) | no |
@@ -517,11 +541,13 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_list_runs` | Read | yes |
 | `mspbotsagent_list_skills` | Read | yes |
 | `mspbotsagent_list_sops` | Read | yes |
+| `mspbotsagent_list_subagents` | Read | yes |
 | `mspbotsagent_list_triggers` | Read | yes |
 | `mspbotsagent_list_versions` | Read | yes |
 | `mspbotsagent_list_watches` | Read | yes |
 | `mspbotsagent_propose_notification_recipients` | Write (additive) | yes |
 | `mspbotsagent_push_watch` | Write (destructive) | yes |
+| `mspbotsagent_remove_subagent` | Write (destructive) | yes |
 | `mspbotsagent_rollback_agent` | Write (destructive) | yes |
 | `mspbotsagent_run_trigger` | Write (destructive) | yes |
 | `mspbotsagent_send_agent_message` | Write (destructive) | yes |
