@@ -20,7 +20,8 @@ import json
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from mspbots_agent_mcp.tools.sops import _CHAT_READ_TIMEOUT, register
+from mspbots_agent_mcp.tools._run_text import CHAT_READ_TIMEOUT as _CHAT_READ_TIMEOUT
+from mspbots_agent_mcp.tools.sops import register
 
 
 class _StubClient:
