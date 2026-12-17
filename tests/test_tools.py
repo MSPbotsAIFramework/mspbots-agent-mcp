@@ -64,6 +64,7 @@ EXPECTED_TOOLS = {
     "mspbotsagent_upsert_trigger": (set(), {"destructiveHint"}),
     "mspbotsagent_delete_trigger": ({"task_id"}, {"destructiveHint"}),
     "mspbotsagent_get_trigger_catalog": (set(), {"readOnlyHint"}),
+    "mspbotsagent_list_forms": (set(), {"readOnlyHint"}),
     "mspbotsagent_run_trigger": ({"task_id"}, {"destructiveHint"}),
     # PRD-22770: a test turn or the builder conversation; starts a real run, not idempotent
     "mspbotsagent_send_agent_message": ({"agent_id", "message", "mode"}, {"destructiveHint"}),

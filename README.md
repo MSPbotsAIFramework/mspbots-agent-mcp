@@ -175,7 +175,7 @@ belongs to one `agentId`.
 | Tool | What it does | Parameters |
 |---|---|---|
 | `mspbotsagent_list_triggers` | List all of an agent's triggers (paginated) | `agent_id` (required), `page` (default 1), `page_size` (default 50) |
-| `mspbotsagent_upsert_trigger` | Create or modify a trigger (with `task_id` = modify, without = create) | `agent_id`, `task_id`, `name`, `prompt`, `type` (`recurring`/`event`), `enabled`, `expires_in_days` (1-3650; expires at the end of the UTC day N days from the save; omit = platform default of 60 days on create, unchanged on update); recurring: `schedule` (cron, 1h minimum), `timezone`, `run`; event: `trigger_integration`, `trigger_events` |
+| `mspbotsagent_upsert_trigger` | Create or modify a trigger (with `task_id` = modify, without = create) | `agent_id`, `task_id`, `name`, `prompt`, `type` (`recurring`/`event`), `enabled`, `expires_in_days` (1-3650; expires at the end of the UTC day N days from the save; omit = platform default of 60 days on create, unchanged on update); recurring: `schedule` (cron, 1h minimum), `timezone`, `run`; event: `trigger_integration`, `trigger_events`; MSPbots Forms: `form_ids`, `client_required` (needs `form_ids`; on update `form_ids` replaces the whole filter) |
 | `schedule_resume` | Pause the current run until a time, then resume it in the same run (same `key` again moves the wait) | `resume_at` or `resume_in` (exactly one), `key`, `reason`, `timezone`, `wake_on`, `cancel_on`, `ticket` |
 | `mspbotsagent_get_notification_recipients` | Read who gets an agent's approval e-mails and failure alerts (names only; `isDefault` true = the owners) | `agent_id` |
 | `mspbotsagent_propose_notification_recipients` | Propose a change to one of the two lists. Never saves: the owner must confirm on the card in the chat; only users of the agent's own tenant can be listed; an unknown or ambiguous name is not proposed and the answer lists the candidates | `agent_id`, `recipient_list` (`approval`/`failure`), `operation` (`set`/`add`/`remove`/`clear`), `people`, `include_owners` |
@@ -183,6 +183,7 @@ belongs to one `agentId`.
 | `mspbotsagent_teams_channel_send` | Post to a Teams channel through the safety gate: needs the agent's channel-send switch on, the channel on its list, the channel in the client's Microsoft 365 tenant, and under 20 posts/hour/channel; every attempt is logged | same as preview |
 | `mspbotsagent_delete_trigger` | Delete a trigger (cannot be undone) | `task_id` (required) |
 | `mspbotsagent_get_trigger_catalog` | List the integration + events combinations that are valid for event triggers | none |
+| `mspbotsagent_list_forms` | List the tenant's forms (`id`, `name`, `status`) to pick one for a MSPbots Forms trigger | none |
 | `mspbotsagent_run_trigger` | Start one run on an agent switched on by a person; enables only a paused manual trigger | `task_id` (required) |
 | `mspbotsagent_send_agent_message` | Write tool. Send one message to an agent and wait for its answer (one blocking turn, up to 300 s; if the wait runs out the run keeps going, never re-send). `mode: test` is a test turn as on the agent page (works on a switched-off agent; the agent's writes ask first or are held); `mode: build` is the agent's builder conversation (changes the agent makes to itself appear in its version history as made by the builder chat). Without `thread_id` a new thread starts; with the `threadId` of an earlier call the same thread continues. Returns `reply`, `runId`, `threadId`, `status` (`completed`, `interrupted`, `no_reply`) and a run `url`. Only agents of the connector's own tenant; `build` needs an agent that has a SOP | `agent_id`, `message`, `mode` (all required), `thread_id` (optional) |
 
@@ -192,7 +193,11 @@ belongs to one `agentId`.
 > `get_trigger_catalog` catalog. When modifying, submit only the fields you want to
 > change.
 >
-> Backing endpoints: `GET|POST /api/tasks`, `PUT|DELETE /api/tasks/:taskId`,
+> A MSPbots Forms trigger is `type` `event`, `trigger_integration` `mspbots-forms`,
+> `trigger_events` `["response.executed"]` and `form_ids` from `list_forms`. It is created
+> off; a person switches it on in Agent Hub.
+>
+> Backing endpoints: `GET|POST /api/tasks`, `GET /api/tasks/forms`, `PUT|DELETE /api/tasks/:taskId`,
 > `GET /api/tasks/trigger-catalog`, `POST /api/tasks/:taskId/run`.
 
 ### Agent policy (permissions / evaluation / approval)
@@ -503,6 +508,7 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_get_sop_section_visibility` | Read | yes |
 | `mspbotsagent_get_sop_source` | Read | yes |
 | `mspbotsagent_get_trigger_catalog` | Read | yes |
+| `mspbotsagent_list_forms` | Read | yes |
 | `mspbotsagent_get_usage_overview` | Read | yes |
 | `mspbotsagent_list_agent_skills` | Read | yes |
 | `mspbotsagent_list_agents` | Read | yes |

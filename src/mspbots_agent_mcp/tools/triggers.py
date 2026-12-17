@@ -50,9 +50,13 @@ def trigger_body(**fields) -> dict:
         "trigger_events": "triggerEvents",
     }
     days = fields.pop("expires_in_days", None)
+    form_ids = fields.pop("form_ids", None)
+    client_required = fields.pop("client_required", None)
     body = {keys[k]: v for k, v in fields.items() if v is not None}
     if days is not None:
         body["expiresAt"] = expires_at_from_days(days)
+    if form_ids is not None:  # PRD-22852: MSPbots Forms filter, replaced as a whole on update
+        body["triggerFilter"] = {"formIds": form_ids, **({"clientRequired": True} if client_required else {})}
     return body
 
 
@@ -85,6 +89,31 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return dump_json(result)
         except AgentError as e:
             return e.to_envelope()
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    async def mspbotsagent_list_forms() -> str:
+        """List the forms of this tenant, to pick one for a Forms trigger.
+
+        Use before mspbotsagent_upsert_trigger for a MSPbots Forms trigger:
+        each row has `id` (pass it in form_ids), `name` and `status`.
+        Read only; returns an empty list when the tenant has no forms.
+        """
+        client = client_factory()
+        if client is None:
+            return NO_TOKEN
+        try:
+            result = await client.get("/api/tasks/forms")
+        except AgentError as e:
+            return e.to_envelope()
+        data = result.get("data") if isinstance(result, dict) else None
+        rows = data.get("list") if isinstance(data, dict) else None
+        return dump_json({
+            "forms": [
+                {"id": r.get("id"), "name": r.get("title"), "status": r.get("status")}
+                for r in rows or []
+                if isinstance(r, dict)
+            ]
+        })
 
     @mcp.tool(annotations=WRITE_DESTRUCTIVE)
     async def mspbotsagent_upsert_trigger(
@@ -130,6 +159,13 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         trigger_events: Annotated[
             list[str] | None, Field(description="Event names. event only.")
         ] = None,
+        form_ids: Annotated[
+            list[str] | None,
+            Field(description="Form ids from mspbotsagent_list_forms. MSPbots Forms triggers only."),
+        ] = None,
+        client_required: Annotated[
+            bool | None, Field(description="Only runs when the submission has a client. Needs form_ids.")
+        ] = None,
     ) -> str:
         """Set up or change when an agent runs automatically, or turn that off.
 
@@ -150,6 +186,11 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
           - "manual": runs only when someone starts it. Needs nothing beyond the
             common fields — no schedule, no integration, no events.
 
+        MSPbots Forms trigger: type "event", trigger_integration "mspbots-forms",
+        trigger_events ["response.executed"] and `form_ids` (call mspbotsagent_list_forms
+        first). On update `form_ids` replaces the whole filter, so pass `client_required`
+        again to keep it. A form filter cannot be combined with trigger conditions.
+
         Expiry: `expires_in_days=N` makes the trigger expire at the end of the UTC day N days
         after this call. Omit it: a new trigger gets the platform default (60 days), an update
         leaves the expiry as it was.
@@ -165,6 +206,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
         if expires_in_days is not None and (err := expiry_days_error(expires_in_days)):
             return f"Error: {err}"
+
+        if client_required is not None and form_ids is None:
+            return "Error: client_required needs form_ids"
 
         creating = task_id is None
 
@@ -203,6 +247,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             run=run,
             trigger_integration=trigger_integration,
             trigger_events=trigger_events,
+            form_ids=form_ids,
+            client_required=client_required,
         )
 
         if not body:
