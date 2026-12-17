@@ -417,6 +417,29 @@ that is not a subagent, and an agent the signed-in person may not change.
 > Backing endpoints: `GET /api/agents/:id/subagents`, `POST /api/agents/:id/subagent-changes`
 > (mb-platform-agent; release the platform first: before that, add and remove answer a not-found error and list still works).
 
+### Per-client agent setup (PRD-22853)
+
+An agent that serves an MSP's clients is set up per client. Use the tools in this order: client setting
+definitions, then the agent's required client settings, then a client's rules file, then a client test.
+Every call runs as the signed-in person: the platform applies the same access rule as Agent Hub (the agent's
+owners, the dev role, or anyone when the agent has no owners), the same compare-and-write for rules, and
+records the version or history entry under that person. Changing the rollout (confirm, go live, pause,
+resume) is not offered here; it stays in Agent Hub.
+
+| Tool | What it does | Parameters |
+|---|---|---|
+| `mspbotsagent_list_client_setting_definitions` | Step 1: the tenant's client setting definitions (key, label, tenant default), the list the Settings tab offers | `agent_id` |
+| `mspbotsagent_get_required_client_settings` | Step 2: the client settings the agent requires (a run for a client that lacks one waits) | `agent_id` |
+| `mspbotsagent_set_required_client_settings` | Step 2: replace the required list with these definition keys (a key that is not a definition is refused before anything is saved; `[]` removes all); shows in the Settings tab and the agent's history | `agent_id`, `keys` |
+| `mspbotsagent_get_client_rules` | Step 3: one client's rules file for the agent, its `hash` (the `base_hash` of the next write), who changed it and when, the agent's version | `agent_id`, `client_id` |
+| `mspbotsagent_set_client_rules` | Step 3: write the file through the platform's compare-and-write; an outdated `base_hash` is refused with who changed it and the current text, nothing saved; a `Never` section is required | `agent_id`, `client_id`, `base_hash`, `sections` (`[{heading, body}]`), `preamble`, `overwrite` |
+| `mspbotsagent_list_client_test_items` | Step 4: the ticket a test would use for each client, and the clients that have none | `agent_id` |
+| `mspbotsagent_start_client_test` | Step 4: start a test on one item (a real run as the signed-in person); returns the test with its id; refused while one is running, with no item, or when the agent can run code | `agent_id`, `client_id`, `item_id` |
+| `mspbotsagent_get_client_test` | Step 4: the client's latest test (running, passed or blocked, with its steps), the same view as the Clients & access drawer | `agent_id`, `client_id` |
+| `mspbotsagent_get_client_rollout` | Read which clients the agent serves and each one's state. Read only | `agent_id` |
+
+A platform that does not yet have these routes answers `not_available`.
+
 ### SOP library (list + synchronous chat)
 
 > 🚫 **`mspbotsagent_chat_with_sop` is currently not exposed.** Its `@mcp.tool`
@@ -524,6 +547,15 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_get_agent_skill` | Read | yes |
 | `mspbotsagent_get_agent_twilio_tenant_config` | Read | yes |
 | `mspbotsagent_get_connectors` | Read | yes |
+| `mspbotsagent_get_client_rollout` | Read | yes |
+| `mspbotsagent_get_client_rules` | Read | yes |
+| `mspbotsagent_get_client_test` | Read | yes |
+| `mspbotsagent_get_required_client_settings` | Read | yes |
+| `mspbotsagent_list_client_setting_definitions` | Read | yes |
+| `mspbotsagent_list_client_test_items` | Read | yes |
+| `mspbotsagent_set_client_rules` | Write (destructive) | yes |
+| `mspbotsagent_set_required_client_settings` | Write (destructive) | yes |
+| `mspbotsagent_start_client_test` | Write (destructive) | yes |
 | `mspbotsagent_get_notification_recipients` | Read | yes |
 | `mspbotsagent_get_run` | Read | yes |
 | `mspbotsagent_get_sop_data_sources` | Read | yes |

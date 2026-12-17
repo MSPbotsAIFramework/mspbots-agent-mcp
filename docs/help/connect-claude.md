@@ -60,6 +60,15 @@ These are all the tools the connector offers today.
 | `mspbotsagent_get_agent_setup` | Check whether an agent's Teams bot, phone number and connections are set up, with the link to finish each. |
 | `mspbotsagent_get_agent_twilio_tenant_config` | Read the workspace-level part of an agent's Twilio channel settings. |
 | `mspbotsagent_get_connectors` | List the connectors available to the whole workspace. |
+| `mspbotsagent_list_client_setting_definitions` | Per-client setup, step 1: list the client settings your workspace defines. |
+| `mspbotsagent_get_required_client_settings` | Per-client setup, step 2: see which client settings an agent requires before it runs for a client. |
+| `mspbotsagent_set_required_client_settings` | Per-client setup, step 2: choose which client settings an agent requires. |
+| `mspbotsagent_get_client_rules` | Per-client setup, step 3: read one client's rules for an agent. |
+| `mspbotsagent_set_client_rules` | Per-client setup, step 3: write one client's rules; refused, with the reason, if someone changed them since you read them. |
+| `mspbotsagent_list_client_test_items` | Per-client setup, step 4: see which ticket a test would use for each client. |
+| `mspbotsagent_start_client_test` | Per-client setup, step 4: start a test of the agent for one client. |
+| `mspbotsagent_get_client_test` | Per-client setup, step 4: read the result of a client's latest test. |
+| `mspbotsagent_get_client_rollout` | See which clients an agent serves and where each one stands (read only). |
 | `mspbotsagent_get_notification_recipients` | See who gets an agent's approval e-mails and failure alerts. |
 | `mspbotsagent_get_run` | Read one run: its steps in order, approvals waiting, cost in credits and any error. |
 | `mspbotsagent_get_sop_data_sources` | Read the systems one agent is declared to use. |
@@ -113,6 +122,7 @@ Claude normally asks you to approve each tool that changes something, so you see
 ## What Claude cannot do
 
 - **Switch an agent on or off.** Switching an agent on is done in Agent Hub, by a person. A newly uploaded agent starts switched off and runs nothing until someone switches it on in Agent Hub.
+- **Confirm a client, go live, pause or resume a client.** The per-client rollout can be read from Claude but is changed in Agent Hub, by a person.
 - Change an agent that belongs to someone else, unless you are one of its owners or have the dev role.
 - Reach another workspace.
 - Use a tool that is not in the table above. Tools are added over time and this page is updated when they are.

@@ -57,9 +57,11 @@ def _classify(status_code: int) -> tuple[str, bool]:
 
 
 class AgentError(Exception):
-    def __init__(self, status_code: int, message: str):
+    def __init__(self, status_code: int, message: str, body: Any = None):
         self.status_code = status_code
         self.message = message
+        # PRD-22853: the parsed error body, for callers that need more than the text (a rules conflict).
+        self.body = body
         super().__init__(f"Agent Platform API error {status_code}: {message}")
 
     def to_envelope(self) -> str:
@@ -158,8 +160,8 @@ class AgentClient:
             "POST", path, json_body=json_body, read_timeout=read_timeout, retries=retries
         )
 
-    async def put(self, path: str, json_body: Any) -> Any:
-        return await self._request("PUT", path, json_body=json_body)
+    async def put(self, path: str, json_body: Any, *, retries: int | None = None) -> Any:
+        return await self._request("PUT", path, json_body=json_body, retries=retries)
 
     async def patch(self, path: str, json_body: Any) -> Any:
         return await self._request("PATCH", path, json_body=json_body)
@@ -251,5 +253,5 @@ class AgentClient:
             errors = body.get("errors") if isinstance(body, dict) else None
             if errors:
                 message = f"{message} | errors={errors}"
-            raise AgentError(resp.status_code, message or "unknown error")
+            raise AgentError(resp.status_code, message or "unknown error", body)
         return body

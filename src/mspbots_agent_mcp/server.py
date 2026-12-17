@@ -241,6 +241,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         agent_setup,
         agents,
         catalog,
+        client_setup,
         connectors,
         notification_recipients,
         skills,
@@ -265,6 +266,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     sops.register(registrar, client_factory)
     twilio_tenant_config.register(registrar, client_factory)
     notification_recipients.register(registrar, client_factory)
+    client_setup.register(registrar, client_factory)
     skills.register(registrar, client_factory)
     subagents.register(registrar, client_factory)
     usage.register(registrar, client_factory)
