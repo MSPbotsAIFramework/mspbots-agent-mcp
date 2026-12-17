@@ -14,11 +14,11 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from .._json import dump_json, error_envelope
+from .._json import dump_json
 from ..api_client import AgentClient, AgentError
 from ._annotations import WRITE, WRITE_DESTRUCTIVE_IDEMPOTENT
 from ._common import NO_TOKEN
-from .agents import _platform_failure, _render_change_list
+from .agents import _platform_failure, confirmed_change
 
 _CONFIRMATION = Annotated[
     str | None,
@@ -65,30 +65,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         dry_run: bool, confirmation: str | None,
     ) -> str:
         """One POST to /skill-changes, shared by the three write tools."""
-        value = (confirmation or "").strip()
-        if dry_run and value:
-            return error_envelope(
-                "invalid_argument", "dry_run and confirmation cannot be combined: dry_run only previews.", False
-            )
-        body: dict[str, Any] = {k: v for k, v in fields.items() if v not in (None, [], "")}
-        if note:
-            body["note"] = note
-        if value:
-            body["confirmation"] = value
-        elif not body.get("op"):
-            return error_envelope("invalid_argument", "Provide what to change (or confirmation from an earlier call).", False)
-        body["mode"] = "preview" if dry_run else "apply"
-        try:
-            reply = await client.post(f"/api/agents/{agent_id}/skill-changes", body)
-        except AgentError as e:
-            return e.to_envelope()
-        failure = _platform_failure(reply)
-        if failure:
-            return failure
-        data = (reply or {}).get("data") or {}
-        if data.get("applied") is False:
-            return f"{_render_change_list(data, agent_id, tool)}\nAgent page: {client.agent_url(agent_id)}"
-        return dump_json(data)
+        return await confirmed_change(client, agent_id, "skill-changes", tool, fields, dry_run, confirmation, note)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
     async def mspbotsagent_list_agent_skills(

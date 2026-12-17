@@ -212,7 +212,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "without creating anything; "
             "mspbotsagent_*_agent_twilio_tenant_config manage the tenant-editable slice of an "
             "agent's Twilio phone channel, not system settings; "
-            "mspbotsagent_*_agent_skill manage agent skills. Typical flow: check connectors, then policy or SOP, "
+            "mspbotsagent_*_agent_skill manage agent skills; mspbotsagent_*_subagent(s) list, add and remove an agent's subagents (add and remove ask first). Typical flow: check connectors, then policy or SOP, "
             "then triggers. schedule_resume pauses the current run until a time. "
             "Credentials come only from request headers, never tool arguments.\n\n"
             + APPROVER_PARAGRAPH
@@ -247,6 +247,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         runs,
         schedule,
         sops,
+        subagents,
         teams_channel,
         triggers,
         twilio_tenant_config,
@@ -263,6 +264,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     twilio_tenant_config.register(registrar, client_factory)
     notification_recipients.register(registrar, client_factory)
     skills.register(registrar, client_factory)
+    subagents.register(registrar, client_factory)
     usage.register(registrar, client_factory)
     watches.register(registrar, client_factory, get_run_ids_from_context)
     runs.register(registrar, client_factory)
