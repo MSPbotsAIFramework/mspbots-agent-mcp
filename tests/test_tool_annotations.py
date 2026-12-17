@@ -15,6 +15,10 @@ _OWN_NOTICE = {
     "mspbotsagent_update_agent",
     "mspbotsagent_rollback_agent",
     "mspbotsagent_archive_agent",
+    # PRD-22774: confirm-first like update_agent; their notice says when a change is saved.
+    "mspbotsagent_create_agent_skill",
+    "mspbotsagent_update_agent_skill_files",
+    "mspbotsagent_delete_agent_skill",
 }
 
 

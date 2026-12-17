@@ -47,12 +47,15 @@ These are all the tools the connector offers today.
 |---|---|
 | `mspbotsagent_archive_agent` | Archive a switched-off agent: it disappears from the agent lists. |
 | `mspbotsagent_cancel_watch` | Cancel a watch so it will not wake the agent. |
+| `mspbotsagent_create_agent_skill` | Create a skill of an agent's own (asks first when the agent is switched on). |
 | `mspbotsagent_clear_sop_section` | Permanently delete the data of one whole SOP Author module. |
+| `mspbotsagent_delete_agent_skill` | Delete one of an agent's own skills (asks first when the agent is switched on). |
 | `mspbotsagent_delete_trigger` | Stop and remove a trigger for good. |
 | `mspbotsagent_get_agent` | Read one agent's full definition. |
 | `mspbotsagent_get_agent_approval` | Check which of an agent's actions need a human to approve first. |
 | `mspbotsagent_get_agent_evaluation` | Check whether an agent reviews its own output before finishing. |
 | `mspbotsagent_get_agent_permissions` | Check what an agent is allowed to do and when it must pause for a person. |
+| `mspbotsagent_get_agent_skill` | Read one skill of an agent back: its files, version and last change. |
 | `mspbotsagent_get_agent_twilio_tenant_config` | Read the workspace-level part of an agent's Twilio channel settings. |
 | `mspbotsagent_get_connectors` | List the connectors available to the whole workspace. |
 | `mspbotsagent_get_notification_recipients` | See who gets an agent's approval e-mails and failure alerts. |
@@ -64,6 +67,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_get_sop_source` | Read the original request the SOP was written from. |
 | `mspbotsagent_get_trigger_catalog` | List the integration events that can trigger an agent. |
 | `mspbotsagent_get_usage_overview` | Read the workspace usage report: spend, runs, agents and a per-agent breakdown. |
+| `mspbotsagent_list_agent_skills` | List the skills of one agent with their ids and on or off. |
 | `mspbotsagent_list_agents` | List the agents of your workspace. |
 | `mspbotsagent_list_connections` | List the apps your workspace has connected. |
 | `mspbotsagent_list_connector_tools` | Read the on and off switch of each tool of one connector for one agent. The reply is short; ask for one tool's schema by name. |
@@ -91,6 +95,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_teams_channel_preview` | Check a Teams channel post without posting it. |
 | `mspbotsagent_teams_channel_send` | Post a new message to a Teams channel. |
 | `mspbotsagent_update_agent` | Change an existing agent's instructions, skills or settings. |
+| `mspbotsagent_update_agent_skill_files` | Add, change or remove files of one of an agent's own skills (asks first when the agent is switched on). |
 | `mspbotsagent_upload_agent` | Upload a locally built agent as a new agent that starts switched off. |
 | `mspbotsagent_upsert_agent_approval` | Require a person's sign-off before an agent takes a sensitive action. |
 | `mspbotsagent_upsert_agent_evaluation` | Turn an agent's self-review on or off, or edit its rules. |

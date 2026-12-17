@@ -211,16 +211,13 @@ def create_mcp_server(settings: Settings) -> FastMCP:
             "which skills exist, and mspbotsagent_validate_agent checks a package before upload "
             "without creating anything; "
             "mspbotsagent_*_agent_twilio_tenant_config manage the tenant-editable slice of an "
-            "agent's Twilio phone channel, not system settings. Typical flow: check connectors, then policy or SOP, "
+            "agent's Twilio phone channel, not system settings; "
+            "mspbotsagent_*_agent_skill manage agent skills. Typical flow: check connectors, then policy or SOP, "
             "then triggers. schedule_resume pauses the current run until a time. "
             "Credentials come only from request headers, never tool arguments.\n\n"
             + APPROVER_PARAGRAPH
             + "\n\n"
             + BUILDER_PARAGRAPH
-            # NOTE: the agent-skill tool group (mspbotsagent_*_agent_skill) is temporarily
-            # disabled — see the commented-out skills.register() call below. Restore the
-            # sentence "mspbotsagent_*_agent_skill manage an agent's private skills." here
-            # when re-enabling.
             # NOTE: mspbotsagent_chat_with_sop is temporarily hidden (see
             # tools/sops.py) — restore the sentence "mspbotsagent_chat_with_sop
             # holds one blocking turn with a SOP's own agent;" after
@@ -245,7 +242,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         catalog,
         connectors,
         notification_recipients,
-        # skills,  # temporarily not exposed externally
+        skills,
         sop_author,
         runs,
         schedule,
@@ -265,10 +262,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     sops.register(registrar, client_factory)
     twilio_tenant_config.register(registrar, client_factory)
     notification_recipients.register(registrar, client_factory)
-    # Agent-skill tools (mspbotsagent_list/create/update/delete/set_agent_skill*) are
-    # temporarily hidden from external clients. The implementation stays in
-    # tools/skills.py; uncomment this line and the `skills` import above to re-expose it.
-    # skills.register(registrar, client_factory)
+    skills.register(registrar, client_factory)
     usage.register(registrar, client_factory)
     watches.register(registrar, client_factory, get_run_ids_from_context)
     runs.register(registrar, client_factory)
