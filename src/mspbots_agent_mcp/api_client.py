@@ -109,10 +109,9 @@ class AgentClient:
         """The tenant this client's key is for (X-MSP-Tenant-Id)."""
         return self._tenant_id
 
-    @property
-    def host_url(self) -> str:
-        """PRD-22854: the tenant host without the app prefix, for Agent Hub pages that sit at the host root."""
-        return self._host_url
+    def app_url(self, path: str) -> str:
+        """PRD-22854: an Agent Hub page on the app base (host + /apps/mb-platform-agent), like agent_url."""
+        return f"{self._base_url}{path}"
 
     def agent_url(self, agent_id: str) -> str:
         """PRD-22710: the agent's Headless page on the host this call runs against."""

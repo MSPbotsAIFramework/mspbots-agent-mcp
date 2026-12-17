@@ -9,12 +9,14 @@ from mspbots_agent_mcp.api_client import AgentError
 from mspbots_agent_mcp.tools import agent_setup
 
 HOST = "https://int.example.test"
-SETTINGS = f"{HOST}/agent-settings?agentId=ag_1"
+SETTINGS = f"{HOST}/apps/mb-platform-agent/agent-settings?agentId=ag_1"
+CONNECTIONS = f"{HOST}/apps/mb-platform-agent/next/connections"
 ADMIN_LINE = "An admin of your tenant finishes this in Agent settings."
 
 
 class FakeClient:
-    host_url = HOST
+    def app_url(self, path):
+        return f"{HOST}/apps/mb-platform-agent{path}"
 
     def __init__(self, data=None, fail=None):
         self.data, self.fail, self.gets = data, fail, []
@@ -59,7 +61,7 @@ async def test_admin_gets_links_without_notes():  # TC-SETUP-001/002/003
     assert out["phone"] == {"bound": False, "action": {"link": SETTINGS}}
     assert out["connections"] == [
         {"name": "ConnectWise", "state": "not_connected",
-         "action": {"link": f"{HOST}/next/connections?connector=connectwise&step=connect"}}
+         "action": {"link": CONNECTIONS}}
     ]
 
 
@@ -86,7 +88,7 @@ async def test_reauth_and_unavailable():  # TC-SETUP-007/012
     out = await call(FakeClient(state(connections=[conn("needs_reauth", can=True), conn("unavailable", integration="x")])))
     reauth, unavailable = out["connections"]
     assert reauth["state"] == "needs_reauthorising"
-    assert reauth["action"]["link"].endswith("connector=connectwise&step=reauthorise")
+    assert reauth["action"] == {"link": CONNECTIONS}  # TC-SETUP-015
     assert unavailable == {"name": "ConnectWise", "state": "unavailable"}
 
 
@@ -95,8 +97,9 @@ async def test_no_secret_in_output_even_if_platform_sent_one():  # TC-SETUP-008/
     data = state(connections=[conn()])
     data["teams"].update(app_password="SECRET-PW", app_id="APPID")
     data["connections"][0].update(headers={"Authorization": "SECRET-HDR"}, url="https://x?key=SECRET-URL")
+    data["connections"][0]["integration_headers"] = {"X-Api-Key": "MARKER-HDR-7731"}  # TC-SETUP-016
     text = json.dumps(await call(FakeClient(data)))
-    assert not [s for s in ("SECRET", "APPID", "headers", "url=") if s in text]
+    assert not [s for s in ("SECRET", "APPID", "MARKER", "headers", "url=") if s in text]
 
 
 @pytest.mark.asyncio
