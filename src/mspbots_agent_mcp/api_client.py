@@ -94,7 +94,8 @@ class AgentClient:
     ):
         self._token = access_token
         self._tenant_id = tenant_id
-        self._base_url = host.rstrip("/") + _APP_PREFIX
+        self._host_url = host.rstrip("/")
+        self._base_url = self._host_url + _APP_PREFIX
         # PRD-21389: forwarded from the incoming request's X-Channel-Run-Origin header (set by
         # mb-platform-agentos on every MCP tool call it makes). Empty string when absent -- the
         # receiving gate in mb-platform-agent treats that as a non-exempt (refused) origin.
@@ -107,6 +108,11 @@ class AgentClient:
     def tenant_id(self) -> str:
         """The tenant this client's key is for (X-MSP-Tenant-Id)."""
         return self._tenant_id
+
+    @property
+    def host_url(self) -> str:
+        """PRD-22854: the tenant host without the app prefix, for Agent Hub pages that sit at the host root."""
+        return self._host_url
 
     def agent_url(self, agent_id: str) -> str:
         """PRD-22710: the agent's Headless page on the host this call runs against."""
