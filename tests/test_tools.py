@@ -125,6 +125,16 @@ EXPECTED_TOOLS = {
     "mspbotsagent_create_agent_skill": ({"agent_id"}, set()),
     "mspbotsagent_update_agent_skill_files": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_delete_agent_skill": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
+    # PRD-22853: per-client setup (definitions -> required settings -> rules -> test; rollout read only)
+    "mspbotsagent_list_client_setting_definitions": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_get_required_client_settings": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_set_required_client_settings": ({"agent_id", "keys"}, {"destructiveHint", "idempotentHint"}),
+    "mspbotsagent_get_client_rules": ({"agent_id", "client_id"}, {"readOnlyHint"}),
+    "mspbotsagent_set_client_rules": ({"agent_id", "client_id", "base_hash", "sections"}, {"destructiveHint"}),
+    "mspbotsagent_list_client_test_items": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_start_client_test": ({"agent_id", "client_id"}, {"destructiveHint"}),
+    "mspbotsagent_get_client_test": ({"agent_id", "client_id"}, {"readOnlyHint"}),
+    "mspbotsagent_get_client_rollout": ({"agent_id"}, {"readOnlyHint"}),
 }
 
 
