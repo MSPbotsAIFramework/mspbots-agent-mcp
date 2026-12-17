@@ -237,6 +237,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     registrar = _DedentedDocs(mcp)
 
     from .tools import (
+        agent_message,
         agents,
         catalog,
         connectors,
@@ -265,6 +266,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     usage.register(registrar, client_factory)
     watches.register(registrar, client_factory, get_run_ids_from_context)
     runs.register(registrar, client_factory)
+    agent_message.register(registrar, client_factory)
     schedule.register(registrar, client_factory, get_caller_from_context)
     teams_channel.register(registrar, client_factory, get_caller_from_context)
 
