@@ -66,6 +66,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_get_sop_section_visibility` | Read which optional sections show in the agent's SOP document. |
 | `mspbotsagent_get_sop_source` | Read the original request the SOP was written from. |
 | `mspbotsagent_get_trigger_catalog` | List the integration events that can trigger an agent. |
+| `mspbotsagent_list_forms` | List the forms of this tenant, to pick one for a Forms trigger. |
 | `mspbotsagent_get_usage_overview` | Read the workspace usage report: spend, runs, agents and a per-agent breakdown. |
 | `mspbotsagent_list_agent_skills` | List the skills of one agent with their ids and on or off. |
 | `mspbotsagent_list_agents` | List the agents of your workspace. |
