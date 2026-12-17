@@ -134,8 +134,15 @@ class AgentClient:
             return {}
         return {k: v for k, v in params.items() if v is not None}
 
-    async def get(self, path: str, params: dict | None = None) -> Any:
-        return await self._request("GET", path, params=params)
+    async def get(
+        self,
+        path: str,
+        params: dict | None = None,
+        *,
+        read_timeout: float | None = None,
+        retries: int | None = None,
+    ) -> Any:
+        return await self._request("GET", path, params=params, read_timeout=read_timeout, retries=retries)
 
     async def post(
         self,

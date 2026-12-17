@@ -22,7 +22,8 @@ NAMES = [
     "get_client_test",
     "get_client_rollout",
 ]
-DEFS = {"definitions": [{"key": "routing_queue", "label": "Routing queue"}, {"key": "tz", "label": "Time zone"}]}
+# The platform wraps the definitions as {success, data}: the stubs use the real shape.
+DEFS = {"success": True, "data": {"definitions": [{"key": "routing_queue", "label": "Routing queue"}, {"key": "tz", "label": "Time zone"}]}}
 
 
 class StubClient:
@@ -35,13 +36,15 @@ class StubClient:
             raise self.error
         return self.result
 
-    async def get(self, path, params=None):
+    async def get(self, path, params=None, read_timeout=None, retries=None):
+        self.opts = (read_timeout, retries)
         return self._go(("GET", path, params, None, None))
 
     async def put(self, path, body, retries=None):
         return self._go(("PUT", path, None, body, retries))
 
-    async def post(self, path, body, retries=None):
+    async def post(self, path, body, read_timeout=None, retries=None):
+        self.opts = (read_timeout, retries)
         return self._go(("POST", path, None, body, retries))
 
 
@@ -79,7 +82,7 @@ def test_reads_call_the_platform_routes():
 
 def test_set_required_looks_labels_up_from_the_definitions():
     class C(StubClient):
-        async def get(self, path, params=None):
+        async def get(self, path, params=None, read_timeout=None, retries=None):
             self.calls.append(("GET", path, params, None, None))
             return DEFS
 
@@ -93,7 +96,7 @@ def test_set_required_looks_labels_up_from_the_definitions():
 
 def test_set_required_unknown_key_is_refused_before_any_put():
     class C(StubClient):
-        async def get(self, path, params=None):
+        async def get(self, path, params=None, read_timeout=None, retries=None):
             self.calls.append(("GET", path, params, None, None))
             return DEFS
 
@@ -106,7 +109,7 @@ def test_set_required_unknown_key_is_refused_before_any_put():
 
 def test_set_required_empty_list_removes_all():
     class C(StubClient):
-        async def get(self, path, params=None):
+        async def get(self, path, params=None, read_timeout=None, retries=None):
             return DEFS
 
     c = C({"success": True, "required": []})
@@ -197,3 +200,34 @@ async def test_descriptions_name_their_step_and_no_rollout_write_exists():
     assert len(tools["mspbotsagent_get_client_rollout"].description) <= 500
     for n in tools:
         assert not any(w in n for w in ("rollout_confirm", "go_live", "pause_client", "resume_client", "set_client_rollout")), n
+
+
+def test_unknown_key_lists_the_valid_keys_from_wrapped_definitions():
+    class C(StubClient):
+        async def get(self, path, params=None, read_timeout=None, retries=None):
+            return DEFS
+
+    out = json.loads(run(_tools(C())["set_required_client_settings"](agent_id="a1", keys=["nope"])))
+    assert "routing_queue, tz" in out["error"]["message"]
+
+
+def test_rules_read_403_gives_the_webs_reason():
+    body = {"error": "forbidden", "message": "You don't have permission to view this agent"}
+    c = StubClient(error=AgentError(403, "forbidden", body))
+    out = json.loads(run(_tools(c)["get_client_rules"](agent_id="a1", client_id="1")))
+    assert out["error"]["code"] == "unauthorized"
+    assert out["error"]["message"] == "You don't have permission to view this agent"
+
+
+def test_second_start_names_the_running_test_id():
+    body = {"code": "already_running", "testId": "abc123", "error": "A test is already running for this client"}
+    c = StubClient(error=AgentError(409, "A test is already running for this client", body))
+    out = json.loads(run(_tools(c)["start_client_test"](agent_id="a1", client_id="1")))
+    assert out["error"]["code"] == "already_running"
+    assert out["error"]["test_id"] == "abc123" and "abc123" in out["error"]["message"]
+
+
+def test_items_read_has_a_long_timeout_and_no_retry():
+    c = StubClient({"items": {}})
+    run(_tools(c)["list_client_test_items"](agent_id="a1"))
+    assert c.opts == (45, 0)
