@@ -28,5 +28,6 @@ def dump_json(data: Any) -> str:
     return _compact(data)
 
 
-def error_envelope(code: str, message: str, retryable: bool) -> str:
-    return _compact({"error": {"code": code, "message": message, "retryable": retryable}})
+def error_envelope(code: str, message: str, retryable: bool, **extra: Any) -> str:
+    # PRD-22853: `extra` adds keys inside `error` (a refused test start names the running test id).
+    return _compact({"error": {"code": code, "message": message, "retryable": retryable, **extra}})
