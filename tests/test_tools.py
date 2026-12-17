@@ -75,6 +75,7 @@ EXPECTED_TOOLS = {
     "mspbotsagent_cancel_watch": ({"watch_id"}, {"destructiveHint"}),
     "mspbotsagent_send_standard_event": ({"integration", "event"}, {"destructiveHint"}),
     # agent policy: permissions / evaluation / approval
+    "mspbotsagent_get_agent_setup": ({"agent_id"}, {"readOnlyHint", "idempotentHint"}),
     "mspbotsagent_get_agent_permissions": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_upsert_agent_permissions": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
     "mspbotsagent_get_agent_evaluation": ({"agent_id"}, {"readOnlyHint"}),

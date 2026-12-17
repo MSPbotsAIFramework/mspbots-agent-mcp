@@ -57,6 +57,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_get_agent_evaluation` | Check whether an agent reviews its own output before finishing. |
 | `mspbotsagent_get_agent_permissions` | Check what an agent is allowed to do and when it must pause for a person. |
 | `mspbotsagent_get_agent_skill` | Read one skill of an agent back: its files, version and last change. |
+| `mspbotsagent_get_agent_setup` | Check whether an agent's Teams bot, phone number and connections are set up, with the link to finish each. |
 | `mspbotsagent_get_agent_twilio_tenant_config` | Read the workspace-level part of an agent's Twilio channel settings. |
 | `mspbotsagent_get_connectors` | List the connectors available to the whole workspace. |
 | `mspbotsagent_get_notification_recipients` | See who gets an agent's approval e-mails and failure alerts. |
