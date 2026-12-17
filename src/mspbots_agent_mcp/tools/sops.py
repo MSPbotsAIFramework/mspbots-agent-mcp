@@ -20,80 +20,9 @@ from pydantic import Field
 from .._json import dump_json, error_envelope
 from ..api_client import AgentClient, AgentError
 from ._common import NO_TOKEN
+from ._run_text import CHAT_READ_TIMEOUT, last_assistant_text, paused_actions
 
 _MAX_PAGE_SIZE = 100
-
-# A turn runs a real agent: tool calls, LLM latency, possibly a sub-agent.
-# Aegra's own safety net is an hour; waiting that long inside a tool call is
-# useless, so we give up earlier and tell the caller the run is still going.
-_CHAT_READ_TIMEOUT = 300.0
-
-# Mirrors components/assistant-ui/aegra/messages.ts in mb-platform-agent:
-# these are internal scaffolding messages the web UI hides, and reading one
-# back as "the agent's reply" would be wrong.
-_HIDDEN_SOURCES = {
-    "rubric_grader",
-    "sop_context",
-    "sop_suffix",
-    "compact_summary",
-    "task_notification",
-}
-
-
-def _text_of(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    parts = [
-        str(part.get("text") or "")
-        for part in content
-        if isinstance(part, dict) and part.get("text") is not None
-    ]
-    return "\n".join(part for part in parts if part)
-
-
-def _is_hidden(message: dict) -> bool:
-    if message.get("name") == "rubric_grader":
-        return True
-    kwargs = message.get("additional_kwargs")
-    source = kwargs.get("lc_source") if isinstance(kwargs, dict) else None
-    return str(source or "") in _HIDDEN_SOURCES
-
-
-def _last_assistant_text(run_output: Any) -> str:
-    messages = run_output.get("messages") if isinstance(run_output, dict) else None
-    if not isinstance(messages, list):
-        return ""
-    for message in reversed(messages):
-        if not isinstance(message, dict):
-            continue
-        if message.get("type") != "ai" and message.get("role") != "assistant":
-            continue
-        if _is_hidden(message):
-            continue
-        text = _text_of(message.get("content")).strip()
-        if text:
-            return text
-    return ""
-
-
-def _paused_actions(run_output: Any) -> list[dict]:
-    interrupts = run_output.get("__interrupt__") if isinstance(run_output, dict) else None
-    first = interrupts[0] if isinstance(interrupts, list) and interrupts else None
-    value = first.get("value") if isinstance(first, dict) else None
-    requests = value.get("action_requests") if isinstance(value, dict) else None
-    if not isinstance(requests, list):
-        return []
-    return [
-        {
-            "action": str(request.get("name") or ""),
-            "reason": str(request.get("description") or ""),
-            "args": request.get("args") if isinstance(request.get("args"), dict) else None,
-        }
-        for request in requests
-        if isinstance(request, dict)
-    ]
 
 
 def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> None:
@@ -221,14 +150,14 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             result = await client.post(
                 f"/api/agents/{agent_id}/run/wait",
                 body,
-                read_timeout=_CHAT_READ_TIMEOUT,
+                read_timeout=CHAT_READ_TIMEOUT,
                 retries=0,
             )
         except AgentError as e:
             if e.status_code == 0:
                 return error_envelope(
                     "upstream_error",
-                    f"No reply within {int(_CHAT_READ_TIMEOUT)}s ({e.message}). The run is "
+                    f"No reply within {int(CHAT_READ_TIMEOUT)}s ({e.message}). The run is "
                     "probably still executing. Do not re-send this message; call again on the "
                     "same conversation to read the result once it lands.",
                     False,
@@ -255,8 +184,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 False,
             )
 
-        paused = _paused_actions(run_output)
-        reply = _last_assistant_text(run_output)
+        paused = paused_actions(run_output)
+        reply = last_assistant_text(run_output)
         payload: dict = {
             "sopId": sop_id,
             "sopName": (sop or {}).get("name"),

@@ -184,6 +184,7 @@ belongs to one `agentId`.
 | `mspbotsagent_delete_trigger` | Delete a trigger (cannot be undone) | `task_id` (required) |
 | `mspbotsagent_get_trigger_catalog` | List the integration + events combinations that are valid for event triggers | none |
 | `mspbotsagent_run_trigger` | Start one run on an agent switched on by a person; enables only a paused manual trigger | `task_id` (required) |
+| `mspbotsagent_send_agent_message` | Write tool. Send one message to an agent and wait for its answer (one blocking turn, up to 300 s; if the wait runs out the run keeps going, never re-send). `mode: test` is a test turn as on the agent page (works on a switched-off agent; the agent's writes ask first or are held); `mode: build` is the agent's builder conversation (changes the agent makes to itself appear in its version history as made by the builder chat). Without `thread_id` a new thread starts; with the `threadId` of an earlier call the same thread continues. Returns `reply`, `runId`, `threadId`, `status` (`completed`, `interrupted`, `no_reply`) and a run `url`. Only agents of the connector's own tenant; `build` needs an agent that has a SOP | `agent_id`, `message`, `mode` (all required), `thread_id` (optional) |
 
 > Creating via `upsert` requires `agent_id`/`name`/`prompt`/`type`; `recurring` also
 > requires `schedule` (cron, 1h minimum interval), and `event` requires
@@ -534,6 +535,7 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_push_watch` | Write (destructive) | yes |
 | `mspbotsagent_rollback_agent` | Write (destructive) | yes |
 | `mspbotsagent_run_trigger` | Write (destructive) | yes |
+| `mspbotsagent_send_agent_message` | Write (destructive) | yes |
 | `mspbotsagent_send_standard_event` | Write (destructive) | yes |
 | `mspbotsagent_set_agent_skill_enabled` | Write (destructive) | no |
 | `mspbotsagent_set_agent_twilio_tenant_config` | Write (destructive) | yes |
@@ -648,3 +650,7 @@ curl -X POST http://localhost:8080/mcp \
 ### Start a run
 
 `mspbotsagent_run_trigger(task_id)` starts one run after a person switches the agent on in Agent Hub. It is a non-idempotent write tool. It can turn on a paused manual trigger, but cannot turn on an agent or a paused schedule/event trigger. API-created schedules stay paused; a requested first run is reported as skipped.
+
+### Talk to an agent
+
+`mspbotsagent_send_agent_message(agent_id, message, mode, thread_id?)` sends one message to an agent and waits for its answer. `mode: "test"` is a test turn, as on the agent page; it works on a switched-off agent and the agent's write actions ask first or are held (`status: "interrupted"`, the action has not happened). `mode: "build"` is the agent's builder conversation, and needs an agent that has a SOP. Without `thread_id` a new thread starts; send back the `threadId` of an earlier reply to continue it. It is a non-idempotent write tool that starts a real run (build mode lets the agent change itself) and is never retried; if the 300 s wait runs out the run keeps going, so do not re-send. Only agents of the connector's own tenant can be addressed.

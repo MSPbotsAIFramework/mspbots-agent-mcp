@@ -281,3 +281,77 @@ def run_text(
     if detail.get("error"):
         lines.append(f"Error: {short(detail['error'], 600)}")
     return "\n".join(lines)
+
+
+# PRD-22770: the reply helpers of a synchronous turn (chat_with_sop, send_agent_message).
+# A turn runs a real agent: tool calls, LLM latency, possibly a sub-agent.
+# Aegra's own safety net is an hour; waiting that long inside a tool call is
+# useless, so we give up earlier and tell the caller the run is still going.
+CHAT_READ_TIMEOUT = 300.0
+
+# Mirrors components/assistant-ui/aegra/messages.ts in mb-platform-agent:
+# these are internal scaffolding messages the web UI hides, and reading one
+# back as "the agent's reply" would be wrong.
+_HIDDEN_SOURCES = {
+    "rubric_grader",
+    "sop_context",
+    "sop_suffix",
+    "compact_summary",
+    "task_notification",
+}
+
+
+def _text_of(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    parts = [
+        str(part.get("text") or "")
+        for part in content
+        if isinstance(part, dict) and part.get("text") is not None
+    ]
+    return "\n".join(part for part in parts if part)
+
+
+def _is_hidden(message: dict) -> bool:
+    if message.get("name") == "rubric_grader":
+        return True
+    kwargs = message.get("additional_kwargs")
+    source = kwargs.get("lc_source") if isinstance(kwargs, dict) else None
+    return str(source or "") in _HIDDEN_SOURCES
+
+
+def last_assistant_text(run_output: Any) -> str:
+    messages = run_output.get("messages") if isinstance(run_output, dict) else None
+    if not isinstance(messages, list):
+        return ""
+    for message in reversed(messages):
+        if not isinstance(message, dict):
+            continue
+        if message.get("type") != "ai" and message.get("role") != "assistant":
+            continue
+        if _is_hidden(message):
+            continue
+        text = _text_of(message.get("content")).strip()
+        if text:
+            return text
+    return ""
+
+
+def paused_actions(run_output: Any) -> list[dict]:
+    interrupts = run_output.get("__interrupt__") if isinstance(run_output, dict) else None
+    first = interrupts[0] if isinstance(interrupts, list) and interrupts else None
+    value = first.get("value") if isinstance(first, dict) else None
+    requests = value.get("action_requests") if isinstance(value, dict) else None
+    if not isinstance(requests, list):
+        return []
+    return [
+        {
+            "action": str(request.get("name") or ""),
+            "reason": str(request.get("description") or ""),
+            "args": request.get("args") if isinstance(request.get("args"), dict) else None,
+        }
+        for request in requests
+        if isinstance(request, dict)
+    ]
