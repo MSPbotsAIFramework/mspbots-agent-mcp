@@ -118,6 +118,7 @@ tool argument.
 | `mspbotsagent_list_connector_tools` | List one connector's tools **with their per-agent on/off switch state** (`enabled`); short by default, schemas on request | `agent_id`, `capability_id`, optional `include_schema`, `tool` |
 | `mspbotsagent_set_connector_tools` | Switch a connector's tools on/off for one agent (single or batch) | `agent_id`, `capability_id`, `tools[]`, `enabled` |
 | `mspbotsagent_try_connector_tool` | Call ONE read-only tool of a connector the agent uses, with the agent's own credentials and switches; result cut at 20000 characters (`truncated`); no run, no run credits, works on a switched-off agent | `agent_id`, `capability_id`, `tool`, optional `arguments` |
+| `mspbotsagent_get_agent_setup` | Say whether one agent's Teams bot, phone number and connections are set up, with the Agent Hub link that finishes each item that is not ready (or a line saying an admin does it); read-only, no secrets | `agent_id` |
 | `mspbotsagent_list_connections` | List the tenant's installed apps with the key an agent package uses (`package_name`), connection health and each app's tool names; read-only, no credentials or URLs | `connector` (optional filter) |
 
 `mspbotsagent_get_connectors` is **tenant-scoped**: it takes no `agent_id` and
@@ -568,6 +569,7 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_get_usage_overview` | Read | yes |
 | `mspbotsagent_list_agent_skills` | Read | yes |
 | `mspbotsagent_list_agents` | Read | yes |
+| `mspbotsagent_get_agent_setup` | Read | yes |
 | `mspbotsagent_list_connections` | Read | yes |
 | `mspbotsagent_list_connector_tools` | Read | yes |
 | `mspbotsagent_list_runs` | Read | yes |
