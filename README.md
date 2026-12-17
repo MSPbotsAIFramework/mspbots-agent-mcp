@@ -355,55 +355,37 @@ Summary test: usable = `found === true` and `connection ∈ {agent, org}` (with
 
 ### Agent skills
 
-> 🚫 **Currently not exposed.** These tools are commented out in
-> `create_mcp_server()` (`src/mspbots_agent_mcp/server.py`), so they do not appear in
-> `tools/list` and cannot be called by external clients. The implementation stays in
-> `src/mspbots_agent_mcp/tools/skills.py`; re-enable by uncommenting the `skills`
-> import and `skills.register(...)` call there (and the matching entries in
-> `tests/test_tools.py`). The rest of this section describes them as implemented.
-
 The skills available to an agent come in three kinds: `mspbots` (built into the
 platform), `org` (shared across the organization), and `agent` (private to that agent).
-Only private (`agent`) skills can be created/edited/deleted here; `mspbots`/`org`
-skills can only be read, not changed. The primary key is `capabilityId` (the `id` on
-each record from the list endpoint).
+Only an agent's own (`agent`) skills can be created, changed or deleted here; `mspbots`
+and `org` skills can be listed and (org) read, never written: such a call is refused
+with a plain reason and nothing changes. A skill is addressed by its `ref` (the `ref`
+and `type` that `mspbotsagent_list_agent_skills` returns are exactly what
+`mspbotsagent_update_agent`'s `skills` field takes to switch a skill on or off).
 
 | Tool | What it does | Parameters |
 |---|---|---|
-| `mspbotsagent_list_agent_skills` | List every skill available to an agent (org-shared + that agent's private ones + platform `mspbots` ones) and whether each is switched on | `agent_id` (required) |
-| `mspbotsagent_create_agent_skill` | Create a new private skill (scope=agent) for an agent, publish it as an npm version and install it into that agent's workspace | `agent_id` (required), `name` (required), `files` (required, must contain a `SKILL.md`) |
-| `mspbotsagent_update_agent_skill_files` | Edit an agent's private skill files and publish a new version (whole-package replacement). Private skills owned by that agent only | `agent_id` (required), `capability_id` (required), `files` (required, the complete file set), `note` (optional, defaults to "Edit") |
-| `mspbotsagent_delete_agent_skill` | Delete an agent's private skill: soft-delete the capability + clear the opt-out row + uninstall it from the workspace | `agent_id` (required), `capability_id` (required) |
-| `mspbotsagent_set_agent_skill_enabled` | Turn one skill on or off for an agent without touching its files. Works on all three kinds, not just private ones | `agent_id` (required), `ref` (required, from the list tool), `enabled` (optional, default `true`), `skill_type` (optional, `mspbots`/`org`/`agent`, default `org`) |
+| `mspbotsagent_list_agent_skills` | List the agent's skills with `ref`, `type`, name, description, `on`, scope, version, last change and file paths | `agent_id` |
+| `mspbotsagent_get_agent_skill` | Read one skill back: SKILL.md and every other file (path and text), version, last change, `writable` | `agent_id`, `ref` |
+| `mspbotsagent_create_agent_skill` | Create the agent's own skill; returns its `ref` and `type` | `agent_id`, `name`, `description` (required on the first call), `content` (SKILL.md text), `files`, `dry_run`, `confirmation` |
+| `mspbotsagent_update_agent_skill_files` | Add or replace files (`files`) and remove files (`delete_paths`) of one skill; other files stay; publishes a new version | `agent_id`, `ref`, `files`, `delete_paths`, `note`, `dry_run`, `confirmation` |
+| `mspbotsagent_delete_agent_skill` | Delete the agent's own skill and uninstall it | `agent_id`, `ref`, `dry_run`, `confirmation` |
 
-`mspbotsagent_list_agent_skills` returns, for each skill,
-`id`/`type` (`mspbots`|`org`|`agent`)/`ref`/`scope`/`name`/`skillName`/`description`/`version`/`enabled`/`selected`
-(`true` when not opted out)/`available`, plus a `selectedIds` list. `selected` is
-exactly the switch `mspbotsagent_set_agent_skill_enabled` writes, and each entry's
-`ref` and `type` are what to pass back in as `ref` and `skill_type`.
+**Confirm first on a switched-on agent.** The three write tools follow the same rule as
+`mspbotsagent_update_agent`: on a switched-on agent the first call changes nothing and
+returns the change list and a one-time confirmation value; the person is shown the list
+and asked, and only then the tool is called again with `agent_id` and `confirmation`. A
+switched-off agent is changed at once; `dry_run=true` only previews. Each applied change is
+recorded in the agent's history as a "skill changed" entry marked as made through the MCP
+(and as confirmed when a value was used). Switching a skill on or off is not a skill tool:
+use `mspbotsagent_update_agent`.
 
-> ⚠️ **The field structure of each element of `files` ("SkillFile") is not specified:
-> the API spec handed over only said `"$ref": "#/definitions/SkillFile"`, without
-> attaching that definitions block.**
-> This implementation assumes `{"path": "<relative path, e.g. 'SKILL.md'>", "content": "<raw text content>"}`
-> — inferred from the common SKILL.md packaging convention, **not verified against the
-> real API**. Confirm the actual field names with the backend before relying on it
-> (whether there is also an `encoding`/`executable`, etc.).
->
-> Backing endpoints: `GET /api/agents/:id/skills`, `POST /api/agents/:id/skills/create`,
-> `PUT /api/agents/:id/skills/:capabilityId/files`, `PUT /api/agents/:id/skills`,
-> `DELETE /api/agents/:id/skills`
-> (the last one's request body is `{"id": "<capabilityId>"}` — a DELETE with a body is
-> unusual in HTTP, so this service sends it through httpx's low-level `request()`
-> rather than `delete()`).
->
-> `PUT /api/agents/:id/skills` takes `{ref, enabled, type}` and answers
-> `{agentId, ref, enabled, restartRequired, pending}`. `restartRequired` is always
-> `true`. `pending: true` means the flag was recorded but syncing the install/uninstall
-> to the runtime failed, so the agent's capability is marked pending and will be retried
-> later — the change is **not in effect yet**. An unresolvable `ref` or an unknown agent
-> comes back as HTTP 200 with `{"success": false, "error": "…"}` rather than a 4xx, so
-> the tool checks `success` explicitly and reports it as an error.
+Create takes `name` and `description` (the description goes into the SKILL.md front matter,
+which the skill list shows); without `content` a minimal SKILL.md is generated. At most 40
+files, 256 KB each.
+
+> Backing endpoints: `GET /api/agents/:id/skills`, `GET /api/agents/:id/skills/:ref/files`,
+> `POST /api/agents/:id/skill-changes` (mb-platform-agent; release the platform first).
 
 ### SOP library (list + synchronous chat)
 
@@ -501,13 +483,14 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_cancel_watch` | Write (destructive) | yes |
 | `mspbotsagent_chat_with_sop` | Write (destructive) | no |
 | `mspbotsagent_clear_sop_section` | Write (destructive) | yes |
-| `mspbotsagent_create_agent_skill` | Write (additive) | no |
-| `mspbotsagent_delete_agent_skill` | Write (destructive) | no |
+| `mspbotsagent_create_agent_skill` | Write (additive) | yes |
+| `mspbotsagent_delete_agent_skill` | Write (destructive) | yes |
 | `mspbotsagent_delete_trigger` | Write (destructive) | yes |
 | `mspbotsagent_get_agent` | Read | yes |
 | `mspbotsagent_get_agent_approval` | Read | yes |
 | `mspbotsagent_get_agent_evaluation` | Read | yes |
 | `mspbotsagent_get_agent_permissions` | Read | yes |
+| `mspbotsagent_get_agent_skill` | Read | yes |
 | `mspbotsagent_get_agent_twilio_tenant_config` | Read | yes |
 | `mspbotsagent_get_connectors` | Read | yes |
 | `mspbotsagent_get_notification_recipients` | Read | yes |
@@ -520,7 +503,7 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_get_sop_source` | Read | yes |
 | `mspbotsagent_get_trigger_catalog` | Read | yes |
 | `mspbotsagent_get_usage_overview` | Read | yes |
-| `mspbotsagent_list_agent_skills` | Read | no |
+| `mspbotsagent_list_agent_skills` | Read | yes |
 | `mspbotsagent_list_agents` | Read | yes |
 | `mspbotsagent_list_connections` | Read | yes |
 | `mspbotsagent_list_connector_tools` | Read | yes |
@@ -535,7 +518,6 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_rollback_agent` | Write (destructive) | yes |
 | `mspbotsagent_run_trigger` | Write (destructive) | yes |
 | `mspbotsagent_send_standard_event` | Write (destructive) | yes |
-| `mspbotsagent_set_agent_skill_enabled` | Write (destructive) | no |
 | `mspbotsagent_set_agent_twilio_tenant_config` | Write (destructive) | yes |
 | `mspbotsagent_set_connector_tools` | Write (destructive) | yes |
 | `mspbotsagent_set_sop_data_sources` | Write (destructive) | yes |
@@ -548,7 +530,7 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_teams_channel_send` | Write (additive) | yes |
 | `mspbotsagent_try_connector_tool` | Read | yes |
 | `mspbotsagent_update_agent` | Write (destructive) | yes |
-| `mspbotsagent_update_agent_skill_files` | Write (destructive) | no |
+| `mspbotsagent_update_agent_skill_files` | Write (destructive) | yes |
 | `mspbotsagent_upload_agent` | Write (additive) | yes |
 | `mspbotsagent_upsert_agent_approval` | Write (destructive) | yes |
 | `mspbotsagent_upsert_agent_evaluation` | Write (destructive) | yes |

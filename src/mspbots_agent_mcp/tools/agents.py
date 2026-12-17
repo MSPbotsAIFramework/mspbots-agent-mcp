@@ -472,6 +472,9 @@ def _part_lines(n: int, part: dict) -> list[str]:
         return [f"{n}. Instructions"] + _instruction_lines(part.get("before"), part.get("after"))
     if kind == "setting":
         return [f"{n}. Setting {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    if kind == "skill" and part.get("detail"):
+        # PRD-22774: a skill create / file change / delete carries its own one-line text.
+        return [f"{n}. {part['detail']}"]
     if kind == "skill":
         return [f"{n}. Skill {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
     if kind == "file":
@@ -1468,7 +1471,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             Field(
                 description=(
                     "Skills to turn on or off: [{ref, enabled, type}], ref and type "
-                    "from mspbotsagent_list_agent_skills (type defaults to org)."
+                    "are the ref and type fields of mspbotsagent_list_agent_skills "
+                    "(type defaults to org)."
                 )
             ),
         ] = None,

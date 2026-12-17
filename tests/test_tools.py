@@ -116,19 +116,12 @@ EXPECTED_TOOLS = {
     # Twilio tenant config
     "mspbotsagent_get_agent_twilio_tenant_config": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_set_agent_twilio_tenant_config": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
-    # skills — temporarily not registered in server.py, so not externally visible.
-    # Restore these entries together with the skills.register() call.
-    # "mspbotsagent_list_agent_skills": ({"agent_id"}, {"readOnlyHint"}),
-    # "mspbotsagent_create_agent_skill": ({"agent_id", "name", "files"}, set()),
-    # "mspbotsagent_update_agent_skill_files": (
-    #     {"agent_id", "capability_id", "files"},
-    #     {"idempotentHint"},
-    # ),
-    # "mspbotsagent_delete_agent_skill": (
-    #     {"agent_id", "capability_id"},
-    #     {"destructiveHint"},
-    # ),
-    # "mspbotsagent_set_agent_skill_enabled": ({"agent_id", "ref"}, {"idempotentHint"}),
+    # skills (PRD-22774): set_agent_skill_enabled stays out; the switch is update_agent's skills field.
+    "mspbotsagent_list_agent_skills": ({"agent_id"}, {"readOnlyHint"}),
+    "mspbotsagent_get_agent_skill": ({"agent_id", "ref"}, {"readOnlyHint"}),
+    "mspbotsagent_create_agent_skill": ({"agent_id"}, set()),
+    "mspbotsagent_update_agent_skill_files": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
+    "mspbotsagent_delete_agent_skill": ({"agent_id"}, {"destructiveHint", "idempotentHint"}),
 }
 
 
@@ -191,6 +184,10 @@ async def test_tools_list_snapshot():
         "mspbotsagent_set_sop_section_visibility",
         "mspbotsagent_set_agent_twilio_tenant_config",
         "mspbotsagent_get_sop_data_sources",
+        # PRD-22774: the confirm-first rule and what each write tool takes are load-bearing, as for update_agent.
+        "mspbotsagent_create_agent_skill",
+        "mspbotsagent_update_agent_skill_files",
+        "mspbotsagent_delete_agent_skill",
         # PRD-22150: states the live-write / next-run / what-can-change / on-off rules (AC2, AC4)
         # that a client shows next to its approval prompt; trimming would drop them.
         "mspbotsagent_update_agent",
