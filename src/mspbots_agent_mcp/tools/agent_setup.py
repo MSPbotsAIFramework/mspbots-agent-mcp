@@ -19,10 +19,9 @@ from ._common import NO_TOKEN
 _PATH = "/api/agents/{}/setup-state"
 # Where an agent's Teams channel and phone number are finished (Agent settings, one page for both).
 _AGENT_SETTINGS = "/agent-settings"
-# PRD-22854 Open question 2: the New UI Connections page and its connect / re-authorise step.
-# Assumed path; DW2(a) on INT confirms it. These constants are the only place to change.
+# The New UI Connections page. It has no per-connector deep link, so the link goes to the page and
+# the person picks the connector there. Both paths hang off the app base (r2: INT returned 404 on the bare host).
 _CONNECTIONS = "/next/connections"
-_STEP = {"connect": "connect", "reauthorise": "reauthorise"}
 
 _NOTE_AGENT_SETTINGS = "An admin of your tenant finishes this in Agent settings."
 _NOTE_CONNECTIONS = "An admin of your tenant finishes this on the Connections page."
@@ -30,12 +29,7 @@ _STATE = {"needs_reauth": "needs_reauthorising"}
 
 
 def _agent_settings_link(client: AgentClient, agent_id: str) -> str:
-    return f"{client.host_url}{_AGENT_SETTINGS}?{urlencode({'agentId': agent_id}, quote_via=quote)}"
-
-
-def _connection_link(client: AgentClient, integration: str, step: str) -> str:
-    query = urlencode({"connector": integration, "step": _STEP[step]}, quote_via=quote)
-    return f"{client.host_url}{_CONNECTIONS}?{query}"
+    return client.app_url(f"{_AGENT_SETTINGS}?{urlencode({'agentId': agent_id}, quote_via=quote)}")
 
 
 def _action(link: str, note: str | None) -> dict:
@@ -66,12 +60,10 @@ def _build(client: AgentClient, agent_id: str, data: dict) -> dict:
             continue
         state = str(row.get("state") or "unavailable")
         item = {"name": str(row.get("name") or ""), "state": _STATE.get(state, state)}
-        integration = str(row.get("integration") or "")
-        step = {"not_connected": "connect", "needs_reauth": "reauthorise"}.get(state)
         # "unavailable" = could not be read right now: no action, and never shown as "not connected".
-        if step and integration:
+        if state in ("not_connected", "needs_reauth"):
             note = None if row.get("can_connect") else _NOTE_CONNECTIONS
-            item["action"] = _action(_connection_link(client, integration, step), note)
+            item["action"] = _action(client.app_url(_CONNECTIONS), note)
         connections.append(item)
 
     return {"agent_id": agent_id, "teams": teams, "phone": phone, "connections": connections}
