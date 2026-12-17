@@ -45,6 +45,7 @@ These are all the tools the connector offers today.
 
 | Tool | What it does |
 |---|---|
+| `mspbotsagent_add_subagent` | Add another agent of your workspace as a subagent of an agent (asks first when the agent is switched on). |
 | `mspbotsagent_archive_agent` | Archive a switched-off agent: it disappears from the agent lists. |
 | `mspbotsagent_cancel_watch` | Cancel a watch so it will not wake the agent. |
 | `mspbotsagent_create_agent_skill` | Create a skill of an agent's own (asks first when the agent is switched on). |
@@ -84,11 +85,13 @@ These are all the tools the connector offers today.
 | `mspbotsagent_list_runs` | List recent runs of one agent or of the whole workspace, newest first. |
 | `mspbotsagent_list_skills` | List the skills available to agents in your workspace. |
 | `mspbotsagent_list_sops` | List the SOPs, the procedures your agents follow. |
+| `mspbotsagent_list_subagents` | List the other agents an agent can hand work to. |
 | `mspbotsagent_list_triggers` | List what is set up to run an agent automatically. |
 | `mspbotsagent_list_versions` | List an agent's versions, newest first, with who changed what and when. |
 | `mspbotsagent_list_watches` | List what an agent is waiting for, with when each watch ends and whether it is still open. |
 | `mspbotsagent_propose_notification_recipients` | Propose who gets an agent's approval e-mails or failure alerts; nothing changes until the owner confirms. |
 | `mspbotsagent_push_watch` | Have the agent end a run now and be woken later, when a reply, a read-only check or a deadline answers what it is waiting for. |
+| `mspbotsagent_remove_subagent` | Remove one subagent from an agent (asks first when the agent is switched on). |
 | `mspbotsagent_rollback_agent` | Restore an earlier version as the agent's live configuration. |
 | `mspbotsagent_run_trigger` | Start one run after a person switches the agent on in Agent Hub; turns on only a paused manual trigger. |
 | `schedule_resume` | Pause a run until a time, then continue it in the same run. |

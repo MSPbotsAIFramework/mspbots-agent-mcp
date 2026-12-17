@@ -19,6 +19,9 @@ _OWN_NOTICE = {
     "mspbotsagent_create_agent_skill",
     "mspbotsagent_update_agent_skill_files",
     "mspbotsagent_delete_agent_skill",
+    # PRD-22855: confirm-first too.
+    "mspbotsagent_add_subagent",
+    "mspbotsagent_remove_subagent",
 }
 
 

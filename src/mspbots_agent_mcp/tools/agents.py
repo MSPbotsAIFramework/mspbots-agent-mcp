@@ -477,6 +477,13 @@ def _part_lines(n: int, part: dict) -> list[str]:
         return [f"{n}. {part['detail']}"]
     if kind == "skill":
         return [f"{n}. Skill {part.get('key')}: {_shown(part.get('before'))} -> {_shown(part.get('after'))}"]
+    if kind == "subagent":
+        # PRD-22855: an add or a remove of one subagent file.
+        before, after = part.get("before"), part.get("after")
+        if isinstance(after, dict):
+            return [f"{n}. Add subagent {after.get('name')} -> delegates to agent \"{after.get('delegate')}\" ({after.get('agentRef')})"]
+        if isinstance(before, dict):
+            return [f"{n}. Remove subagent {before.get('name')} (delegates to agent \"{before.get('delegate')}\")"]
     if kind == "file":
         # PRD-22712: a rollback also restores package files (subagents, client notes, skill files).
         return [f"{n}. File {part.get('key')}"] + _instruction_lines(part.get("before"), part.get("after"))
@@ -520,6 +527,38 @@ def _render_change_list(data: dict, agent_id: str, tool: str = "mspbotsagent_upd
             f'call {tool} again with agent_id and confirmation="{value}".',
         ]
     return "\n".join(lines)
+
+
+async def confirmed_change(
+    client: AgentClient, agent_id: str, path: str, tool: str, fields: dict[str, Any],
+    dry_run: bool, confirmation: str | None, note: str | None = None,
+) -> str:
+    """One POST of a confirm-first change (PRD-22577 rule): preview on a switched-on agent, the one-time
+    value on the second call. Shared by the skill tools (PRD-22774) and the subagent tools (PRD-22855)."""
+    value = (confirmation or "").strip()
+    if dry_run and value:
+        return error_envelope(
+            "invalid_argument", "dry_run and confirmation cannot be combined: dry_run only previews.", False
+        )
+    body: dict[str, Any] = {k: v for k, v in fields.items() if v not in (None, [], "")}
+    if note:
+        body["note"] = note
+    if value:
+        body["confirmation"] = value
+    elif not body.get("op"):
+        return error_envelope("invalid_argument", "Provide what to change (or confirmation from an earlier call).", False)
+    body["mode"] = "preview" if dry_run else "apply"
+    try:
+        reply = await client.post(f"/api/agents/{agent_id}/{path}", body)
+    except AgentError as e:
+        return e.to_envelope()
+    failure = _platform_failure(reply)
+    if failure:
+        return failure
+    data = (reply or {}).get("data") or {}
+    if data.get("applied") is False:
+        return f"{_render_change_list(data, agent_id, tool)}\nAgent page: {client.agent_url(agent_id)}"
+    return dump_json(data)
 
 
 # PRD-22579: upload_agent and validate_agent take exactly the same parameters (one definition).
