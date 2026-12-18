@@ -66,7 +66,7 @@
   "text": "Given form_ids and trigger_integration mspbots-forms, When upsert_trigger creates an event trigger, Then the POST body has triggerFilter {formIds:[...]} and no clientRequired key, and nothing sets enabled.",
   "precond": "Mocked platform client; no network.",
   "steps": [
-   "Call upsert_trigger with agent_id, name, prompt, type=event, trigger_integration=mspbots-forms, trigger_events=['response.executed'], form_ids=['f1'].",
+   "Call upsert_trigger with agent_id, name, prompt, type=event, trigger_integration=mspbots-forms, trigger_events=['response.submitted'], form_ids=['f1'].",
    "Read the POST /api/tasks body."
   ],
   "expect": "Body contains triggerFilter {formIds:['f1']}, triggerIntegration 'mspbots-forms', no clientRequired, no enabled.",
@@ -105,7 +105,7 @@
   "text": "Given a form id from list_forms, When upsert_trigger creates a MSPbots Forms trigger on the test agent, Then Agent Hub's trigger editor shows that trigger with that form selected and the trigger is off.",
   "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools. One form id from step TC-FORMS-003.",
   "steps": [
-   "In Claude call upsert_trigger: type=event, trigger_integration=mspbots-forms, trigger_events=['response.executed'], form_ids=[<id>] on the test agent.",
+   "In Claude call upsert_trigger: type=event, trigger_integration=mspbots-forms, trigger_events=['response.submitted'], form_ids=[<id>] on the test agent.",
    "Open the agent in Agent Hub, Triggers tab, open the trigger."
   ],
   "expect": "Reply is the created trigger; the editor shows the form selected; the trigger is paused (created by API).",
@@ -202,7 +202,7 @@
   "precond": "INT tenant mspbots.ai, Context Engine connector session as a person of the tenant (tenant key behind it); own test agent named 'VM-TEST forms PRD-22852' with read-only tools.",
   "steps": [
    "Count the agent's triggers with list_triggers.",
-   "Call upsert_trigger type=event, trigger_integration=mspbots-forms, trigger_events=['response.executed'] with no form_ids.",
+   "Call upsert_trigger type=event, trigger_integration=mspbots-forms, trigger_events=['response.submitted'] with no form_ids.",
    "Count again."
   ],
   "expect": "Reply says 'Select at least one form for a MSPbots Forms trigger'; count unchanged.",

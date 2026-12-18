@@ -187,8 +187,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             common fields — no schedule, no integration, no events.
 
         MSPbots Forms trigger: type "event", trigger_integration "mspbots-forms",
-        trigger_events ["response.executed"] and `form_ids` (call mspbotsagent_list_forms
-        first). On update `form_ids` replaces the whole filter, so pass `client_required`
+        trigger_events ["response.submitted"] (runs when the form is submitted) and `form_ids`
+        (call mspbotsagent_list_forms first). On update `form_ids` replaces the whole filter, so pass `client_required`
         again to keep it. A form filter cannot be combined with trigger conditions.
 
         Expiry: `expires_in_days=N` makes the trigger expire at the end of the UTC day N days
