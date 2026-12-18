@@ -1,4 +1,5 @@
 # PRD-22852 · Code review
+Status: frozen @ fd5abf8
 
 ## Round 1 · 2026-12-17 · reviewed dev/PRD-22852 @ 8b36842 (base 07a1fdd, derived from git merge-base origin/main)
 
