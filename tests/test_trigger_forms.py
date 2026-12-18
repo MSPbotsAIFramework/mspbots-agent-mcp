@@ -31,7 +31,7 @@ async def call(client, args):
 
 FORMS = {
     "agent_id": "a1", "name": "n", "prompt": "p", "type": "event",
-    "trigger_integration": "mspbots-forms", "trigger_events": ["response.executed"],
+    "trigger_integration": "mspbots-forms", "trigger_events": ["response.submitted"],
 }
 
 
@@ -80,3 +80,13 @@ async def test_filter_with_conditions_refusal_passthrough():
     msg = "A trigger cannot have both triggerConditions and a Forms triggerFilter set"
     out = await call(FakeClient(error=AgentError(400, msg)), {**FORMS, "form_ids": ["f1"]})
     assert msg in out
+
+
+@pytest.mark.asyncio
+async def test_description_names_submitted_event():
+    # PRD-22852 r2: a plain submission emits response.submitted, not response.executed
+    mcp = FastMCP("test")
+    register(mcp, lambda: FakeClient())
+    tool = next(t for t in await mcp.list_tools() if t.name == "mspbotsagent_upsert_trigger")
+    assert "response.submitted" in tool.description
+    assert "response.executed" not in tool.description

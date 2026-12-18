@@ -195,7 +195,8 @@ belongs to one `agentId`.
 > change.
 >
 > A MSPbots Forms trigger is `type` `event`, `trigger_integration` `mspbots-forms`,
-> `trigger_events` `["response.executed"]` and `form_ids` from `list_forms`. It is created
+> `trigger_events` `["response.submitted"]` (runs when the form is submitted; `response.executed`
+> is only sent by the form's "Execute once") and `form_ids` from `list_forms`. It is created
 > off; a person switches it on in Agent Hub.
 >
 > Backing endpoints: `GET|POST /api/tasks`, `GET /api/tasks/forms`, `PUT|DELETE /api/tasks/:taskId`,
