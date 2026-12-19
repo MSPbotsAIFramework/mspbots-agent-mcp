@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone as _tz
 from typing import Annotated
@@ -30,6 +31,24 @@ def expires_at_from_days(days: int, today: date | None = None) -> str:
     return ((today or datetime.now(_tz.utc).date()) + timedelta(days=days)).isoformat()
 
 
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+EXPIRES_AT_ERROR = "expires_at must be a date such as 2026-12-31, or the word never"
+BOTH_EXPIRY_ERROR = "expires_in_days and expires_at cannot be used together"
+
+
+def expires_at_error(value: str, today: date | None = None) -> str | None:
+    """PRD-22773: error text for an invalid expires_at (YYYY-MM-DD in the future, or 'never'), else None."""
+    if value == "never":
+        return None
+    if not isinstance(value, str) or not _DATE_RE.match(value):
+        return EXPIRES_AT_ERROR
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return EXPIRES_AT_ERROR
+    return "expires_at must not be in the past" if day < (today or datetime.now(_tz.utc).date()) else None
+
+
 def trigger_body(**fields) -> dict:
     """Map tool-style trigger fields (snake_case) to the platform's POST/PUT /api/tasks body.
 
@@ -50,11 +69,17 @@ def trigger_body(**fields) -> dict:
         "trigger_events": "triggerEvents",
     }
     days = fields.pop("expires_in_days", None)
+    expires_at = fields.pop("expires_at", None)
+    conditions = fields.pop("trigger_conditions", None)
     form_ids = fields.pop("form_ids", None)
     client_required = fields.pop("client_required", None)
     body = {keys[k]: v for k, v in fields.items() if v is not None}
     if days is not None:
         body["expiresAt"] = expires_at_from_days(days)
+    if expires_at is not None:  # PRD-22773: exact end date; 'never' is the platform's null
+        body["expiresAt"] = None if expires_at == "never" else expires_at
+    if conditions is not None:  # PRD-22773: the platform validates fields, operators and nesting
+        body["triggerConditions"] = conditions
     if form_ids is not None:  # PRD-22852: MSPbots Forms filter, replaced as a whole on update
         body["triggerFilter"] = {"formIds": form_ids, **({"clientRequired": True} if client_required else {})}
     return body
@@ -143,6 +168,17 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                     )
                 )
         ] = None,
+        expires_at: Annotated[
+            str | None, Field(description='Exact end date YYYY-MM-DD (end of that UTC day), or "never" for no end. Not with expires_in_days.')
+        ] = None,
+        trigger_conditions: Annotated[
+            list[dict] | dict | None,
+            Field(description=(
+                'Event triggers: a list of {"field","operator","value"} (all must match) or one group '
+                '{"op":"AND"|"OR","conditions":[...]}. Fields per event: mspbotsagent_get_trigger_catalog. '
+                "On update replaces all conditions."
+            )),
+        ] = None,
         schedule: Annotated[
             str | None,
             Field(description="Cron expression. recurring only; minimum 1h interval."),
@@ -193,7 +229,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
         Expiry: `expires_in_days=N` makes the trigger expire at the end of the UTC day N days
         after this call. Omit it: a new trigger gets the platform default (60 days), an update
-        leaves the expiry as it was.
+        leaves the expiry as it was. `expires_at` sets an exact date (YYYY-MM-DD) or "never"
+        (no end); it cannot be combined with `expires_in_days`.
+
+        Conditions: `trigger_conditions` narrows an event trigger, e.g. [{"field": "status_id",
+        "operator": "is", "value": 1}]. A ticket-event trigger needs at least one. An unknown
+        field or operator is refused with the platform's reason and nothing is saved.
 
         All optional on update; on create agent_id/name/prompt/type are required.
 
@@ -206,6 +247,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
         if expires_in_days is not None and (err := expiry_days_error(expires_in_days)):
             return f"Error: {err}"
+
+        if expires_at is not None:
+            if expires_in_days is not None:
+                return f"Error: {BOTH_EXPIRY_ERROR}"
+            if err := expires_at_error(expires_at):
+                return f"Error: {err}"
 
         if client_required is not None and form_ids is None:
             return "Error: client_required needs form_ids"
@@ -242,6 +289,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             type=type,
             enabled=enabled,
             expires_in_days=expires_in_days,
+            expires_at=expires_at,
+            trigger_conditions=trigger_conditions,
             schedule=schedule,
             timezone=timezone,
             run=run,

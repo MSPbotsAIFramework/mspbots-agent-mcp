@@ -12,9 +12,10 @@ from mspbots_agent_mcp.tools._run_text import mask_text, mask_value
 
 
 class FakeClient(LinkMixin):
-    def __init__(self, listing=None, details=None, decision=None, decision_error=None, error=None):
+    def __init__(self, listing=None, details=None, decision=None, decision_error=None, error=None, trace=None, trace_error=None):
         self.listing, self.details, self.decision = listing, details or {}, decision
         self.decision_error, self.error = decision_error, error
+        self.trace, self.trace_error = trace, trace_error
         self.gets, self.writes = [], []
 
     async def get(self, path, params=None):
@@ -27,6 +28,10 @@ class FakeClient(LinkMixin):
             if self.decision_error:
                 raise self.decision_error
             return {"success": True, "data": self.decision or {"interrupts": [], "decidable": True}}
+        if path.endswith("/trace"):
+            if self.trace_error:
+                raise self.trace_error
+            return {"success": True, "data": self.trace or {"available": False, "steps": []}}
         run_id = path.rsplit("/", 1)[1]
         return {"success": True, "data": self.details[run_id]}
 
