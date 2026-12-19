@@ -165,7 +165,13 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         async def trace() -> tuple[dict | None, str | None]:
             try:
                 return _data(await client.get(f"/api/agents/{agent_id}/runs/{run_id}/trace", params=params)), None
-            except AgentError as e:  # an older platform has no route: the rest of get_run reads as before
+            except AgentError as e:
+                # PRD-22773 r2: the platform says the agent or run is not visible to this caller: answer only
+                # the plain not-found, no summary (raised to the handler below). Same text for all three cases.
+                refused = e.message.lower()
+                if "permission" in refused or "not found" in refused:
+                    raise AgentError(404, "Agent not found" if "agent" in refused else "Run not found") from e
+                # an older platform has no route: the rest of get_run reads as before
                 return None, NOT_DEPLOYED if e.status_code in (403, 404, 405) else short(e.message, 120)
 
         try:
