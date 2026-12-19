@@ -19,7 +19,8 @@ from ..api_client import AgentClient, AgentError
 from ..final_reply_rule import append_to_doc
 from ..page_link import PAGE_LINK_SENTENCE
 from ._common import NO_TOKEN
-from ._run_text import MAX_REPLY_CHARS, STATUS_FILTERS, run_line, run_text, short
+from ._run_text import MAX_REPLY_CHARS, STATUS_FILTERS, cost_text, run_line, run_text, short
+from ._trace import NOT_DEPLOYED, model_names, step_detail, trace_block
 
 _DEFAULT_PAGE_SIZE = 10
 _MAX_PAGE_SIZE = 20
@@ -50,10 +51,10 @@ def _check_time(name: str, value: str | None) -> str | None:
 
 
 _GET_RUN_DOC = (
-    "One run as text: steps, final reply, approvals waiting, cost and error.\n"
-    f"The final reply comes in full, up to {MAX_REPLY_CHARS} characters per call; a longer reply ends with an\n"
-    "'output truncated' note naming the reply_offset to call again with. Take agent_id, run_id and\n"
-    "thread_id from list_runs. Secrets are shown masked. Read only. A run of another tenant answers not_found.\n"
+    "One run as text: steps, trace, final reply, approvals, cost, error. Trace: each model call (model,\n"
+    "tokens, time) and tool call (args, result, time) + totals, 25 per call (step_offset); step_no=N reads\n"
+    f"one step in full (value_offset pages it). Reply: {MAX_REPLY_CHARS} chars per call (reply_offset).\n"
+    "Ids from list_runs. Secrets masked. Read only.\n"
     + PAGE_LINK_SENTENCE
 )
 
@@ -142,7 +143,13 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True), description=_GET_RUN_DOC)
     async def mspbotsagent_get_run(
-        agent_id: str, run_id: str, thread_id: str, reply_offset: Annotated[int, Field(ge=0)] = 0
+        agent_id: str,
+        run_id: str,
+        thread_id: str,
+        reply_offset: Annotated[int, Field(ge=0)] = 0,
+        step_offset: Annotated[int, Field(ge=0)] = 0,
+        step_no: Annotated[int | None, Field(ge=1)] = None,
+        value_offset: Annotated[int, Field(ge=0)] = 0,
     ) -> str:
         client = client_factory()
         if client is None:
@@ -155,11 +162,32 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             except AgentError:
                 return None  # the approvals line says "unavailable"; the run itself still reads
 
+        async def trace() -> tuple[dict | None, str | None]:
+            try:
+                return _data(await client.get(f"/api/agents/{agent_id}/runs/{run_id}/trace", params=params)), None
+            except AgentError as e:  # an older platform has no route: the rest of get_run reads as before
+                return None, NOT_DEPLOYED if e.status_code in (403, 404, 405) else short(e.message, 120)
+
         try:
-            detail, pending = await asyncio.gather(
-                client.get(f"/api/agents/{agent_id}/runs/{run_id}", params=params), decision()
+            detail, pending, (steps, why) = await asyncio.gather(
+                client.get(f"/api/agents/{agent_id}/runs/{run_id}", params=params), decision(), trace()
             )
             detail = _data(detail)
         except AgentError as e:
             return e.to_envelope()
-        return run_text(run_id, agent_id, detail, pending, reply_offset, client.run_url(agent_id, run_id))
+        if step_no is not None:
+            return _one_step(run_id, detail, steps, why, step_no, value_offset)
+        lines = trace_block(steps, detail, cost_text(detail), step_offset, why)
+        return run_text(run_id, agent_id, detail, pending, reply_offset, client.run_url(agent_id, run_id), lines)
+
+
+def _one_step(run_id: str, detail: dict, trace: dict | None, why: str | None, step_no: int, value_offset: int) -> str:
+    """get_run with step_no: that one step with its full values, up to MAX_STEP_VALUE_CHARS per call."""
+    steps = [s for s in (trace or {}).get("steps") or [] if isinstance(s, dict)]
+    if trace is None or not steps:
+        return _invalid(f"no trace is available for run {run_id} ({why or 'no model or tool calls recorded'})")
+    if step_no > len(steps):
+        return _invalid(f"step_no must be from 1 to {len(steps)}, got {step_no}")
+    names = iter(model_names(detail, sum(1 for s in steps if s.get("kind") == "model_call")))
+    named = [next(names) if s.get("kind") == "model_call" else None for s in steps]
+    return "\n".join(step_detail(step_no, steps[step_no - 1], named[step_no - 1], value_offset))

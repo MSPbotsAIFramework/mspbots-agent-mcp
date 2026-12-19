@@ -114,13 +114,21 @@ def cost_text(detail: dict | None) -> str:
     return f"{float(detail['credits']):.2f} credits"
 
 
+def tokens_text(detail: dict | None) -> str:
+    """PRD-22773: token total of a run from its detail (`tokens`: a number or {total...}); unknown if absent."""
+    raw = detail.get("tokens") if isinstance(detail, dict) else None
+    if isinstance(raw, dict):
+        raw = raw.get("total") if raw.get("total") is not None else raw.get("total_tokens")
+    return f"{raw} tokens" if isinstance(raw, (int, float)) and not isinstance(raw, bool) else "tokens unknown"
+
+
 def run_line(n: int, row: dict, detail: dict | None, page_url: str | None = None) -> str:
     approval = row.get("approval")
     waiting = "yes" if approval else "no"
     kind = trigger_kind(row, detail)
     return (
         f"{n}. {start_time(row.get('createdAt'))}  {status_label(row.get('status'))}  {kind}  "
-        f"{cost_text(detail)}  approvals waiting: {waiting}  "
+        f"{cost_text(detail)}  {tokens_text(detail)}  approvals waiting: {waiting}  "
         f"agent {short(row.get('agentId'), 60)}  run {row.get('runId')}  thread {row.get('threadId')}"
         + (f"  link: {page_url}" if page_url else "")
     )
@@ -264,7 +272,8 @@ def _approval_lines(items: list) -> list[str]:
 
 
 def run_text(
-    run_id: str, agent_id: str, detail: dict, decision: dict | None, reply_offset: int = 0, page_url: str | None = None
+    run_id: str, agent_id: str, detail: dict, decision: dict | None, reply_offset: int = 0, page_url: str | None = None,
+    trace_lines: list[str] | None = None,
 ) -> str:
     head = (
         f"Run {run_id} of agent {agent_id}: {status_label(detail.get('status'))}, "
@@ -275,6 +284,7 @@ def run_text(
         head,
         *([f"Run page: {page_url}"] if page_url else []),
         *steps_block(detail.get("steps"), reply_shown=bool(reply)),
+        *(trace_lines or []),
         *reply_block(reply, note, reply_offset),
         *approvals_block(decision),
     ]
