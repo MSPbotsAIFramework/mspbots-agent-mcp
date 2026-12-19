@@ -50,6 +50,13 @@ def _check_time(name: str, value: str | None) -> str | None:
     return None
 
 
+# PRD-22773 r2: the platform trace route's own refusal texts (lower case) -> the one plain answer get_run gives
+_TRACE_REFUSALS = {
+    "you don't have permission to view this agent": "Agent not found",
+    "agent not found": "Agent not found",
+    "run not found": "Run not found",
+}
+
 _GET_RUN_DOC = (
     "One run as text: steps, trace, final reply, approvals, cost, error. Trace: each model call (model,\n"
     "tokens, time) and tool call (args, result, time) + totals, 25 per call (step_offset); step_no=N reads\n"
@@ -165,7 +172,15 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         async def trace() -> tuple[dict | None, str | None]:
             try:
                 return _data(await client.get(f"/api/agents/{agent_id}/runs/{run_id}/trace", params=params)), None
-            except AgentError as e:  # an older platform has no route: the rest of get_run reads as before
+            except AgentError as e:
+                # PRD-22773 r2: the platform says the agent or run is not visible to this caller: answer only
+                # the plain not-found, no summary (raised to the handler below). Same text for all three cases.
+                # Match only the platform's exact refusal texts: an unknown-route 404 ("404 Not Found") from a
+                # build without the trace route must stay on the not-deployed line below.
+                refused = e.message.strip().lower()
+                if refused in _TRACE_REFUSALS:
+                    raise AgentError(404, _TRACE_REFUSALS[refused]) from e
+                # an older platform has no route: the rest of get_run reads as before
                 return None, NOT_DEPLOYED if e.status_code in (403, 404, 405) else short(e.message, 120)
 
         try:

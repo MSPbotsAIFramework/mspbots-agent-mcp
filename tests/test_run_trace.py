@@ -98,3 +98,27 @@ async def test_list_runs_line_shows_tokens_or_unknown():
     _, structured = await mcp.call_tool("mspbotsagent_list_runs", {})
     out = structured["result"]
     assert "1234 tokens" in out and "tokens unknown" in out
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message", ["You don't have permission to view this agent", "Agent not found"])
+async def test_trace_refusal_prints_only_not_found(message):
+    """PRD-22773 r2 (TC-RUN-013): a caller without access gets the plain not-found, no summary, no reply, no Trace line."""
+    out = await call(FakeClient(details={"r1": _detail()}, trace_error=AgentError(403, message)))
+    assert "Agent not found" in out
+    assert "permission" not in out and "Final reply" not in out and "Trace:" not in out and "Steps:" not in out
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [403, 404, 405])
+async def test_unknown_route_text_stays_not_deployed(status):
+    """PRD-22773 review r1: a build without the trace route answers "404 Not Found"; get_run must still read."""
+    out = await call(FakeClient(details={"r1": _detail()}, trace_error=AgentError(status, "404 Not Found")))
+    assert "Trace: not available" in out and "Final reply" in out
+    assert not out.startswith("{")
+
+
+@pytest.mark.asyncio
+async def test_run_not_found_refusal_is_plain():
+    out = await call(FakeClient(details={"r1": _detail()}, trace_error=AgentError(404, "Run not found")))
+    assert "Run not found" in out and "Trace:" not in out and "Final reply" not in out
