@@ -383,9 +383,63 @@ def _update_agent_problem(settings: Any, skills: Any) -> str | None:
     return None
 
 
+async def _agent_config_lists(client: AgentClient, agent_id: str) -> tuple[list | None, list | None]:
+    """The agent's selected connector rows and triggers from the config read; (None, None) when it fails."""
+    try:
+        config = ((await client.get(f"/api/agents/{agent_id}/config")) or {}).get("data") or {}
+    except AgentError:
+        return None, None
+    selected = (config.get("tools") or {}).get("connectors")
+    triggers = config.get("triggers")
+    if isinstance(selected, list) and isinstance(triggers, list):
+        return selected, triggers
+    return None, None
+
+
 def _connector_ref(row: dict) -> dict:
     """get_agent's projection of one selected connector row."""
     return {k: row.get(k) for k in ("id", "name", "integration")}
+
+
+_ALREADY_CREATED_NOTE = (
+    "This agent was already created by an earlier attempt of the same request; nothing new was created."
+)
+
+
+async def _already_created(
+    client: AgentClient, out: dict, agent_id: str | None, wanted_connectors: list[dict], wanted_triggers: list[dict] | None
+) -> str:
+    """upload_agent's answer when the idempotency key hit an existing agent (PRD-22963)."""
+    out.update(already_created=True, note=_ALREADY_CREATED_NOTE)
+    if agent_id:
+        out["url"] = client.agent_url(agent_id)
+        selected, triggers = await _agent_config_lists(client, agent_id)
+    else:
+        selected = triggers = None
+    if selected is None or triggers is None:
+        out.update(connectors=None, system_connectors=None, triggers=None, config_unavailable=True)
+        return dump_json(out)
+    chosen, lifelines = split_lifelines([c for c in selected if isinstance(c, dict)])
+    out["connectors"] = [_connector_ref(c) for c in chosen]
+    out["system_connectors"] = [_connector_ref(c) for c in lifelines]
+    out["triggers"] = [project_trigger(t) for t in triggers if isinstance(t, dict)]
+    have = {str(c.get(k)) for c in chosen for k in ("id", "integration")}
+    missing = [
+        f"connector:{r.get('integration') or r.get('id')}"
+        for r in wanted_connectors
+        if str(r.get("id")) not in have and str(r.get("integration")) not in have
+    ]
+    have_triggers = {t.get("name") for t in triggers if isinstance(t, dict)}
+    missing += [f"trigger:{t['name']}" for t in wanted_triggers or [] if t["name"] not in have_triggers]
+    if missing:
+        out.update(
+            partial=True,
+            missing=missing,
+            note=f"{_ALREADY_CREATED_NOTE} The agent does not have every connector and trigger asked for yet: "
+            "add the items under `missing` with mspbotsagent_set_connector_tools or mspbotsagent_upsert_trigger; "
+            "do not upload again.",
+        )
+    return dump_json(out)
 
 
 # PRD-22580: the platform's `where` label of a version row -> what the tool shows.
@@ -627,6 +681,17 @@ _P_OWNERS = Annotated[
             "signed in as a person (you become the owner and creator); required "
             "when connected with the workspace key alone."
         )
+    ),
+]
+
+_P_IDEMPOTENCY_KEY = Annotated[
+    str | None,
+    Field(
+        description=(
+            "Set by the platform when a call is replayed or retried. Leave empty. Letters, "
+            "digits, - and _ only, max 64."
+        ),
+        max_length=64,
     ),
 ]
 
@@ -1227,13 +1292,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         # PRD-22561: connectors and triggers come from the config read, only after the agent
         # read above succeeded (so another tenant's id still ends in the not-found error). A
         # failing config read degrades to nulls, it does not fail the call.
-        try:
-            config = ((await client.get(f"/api/agents/{agent_id}/config")) or {}).get("data") or {}
-            selected = (config.get("tools") or {}).get("connectors")
-            triggers = config.get("triggers")
-        except AgentError:
-            selected = triggers = None
-        if isinstance(selected, list) and isinstance(triggers, list):
+        selected, triggers = await _agent_config_lists(client, agent_id)
+        if selected is not None and triggers is not None:
             chosen, lifelines = split_lifelines([c for c in selected if isinstance(c, dict)])
             detail["connectors"] = [_connector_ref(c) for c in chosen]
             detail["system_connectors"] = [_connector_ref(c) for c in lifelines]
@@ -1277,14 +1337,16 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         owners: _P_OWNERS = None,
         connectors: _P_CONNECTORS = None,
         triggers: _P_TRIGGERS = None,
+        idempotency_key: _P_IDEMPOTENCY_KEY = None,
     ) -> str:
         """Upload a locally built agent definition as a new, inactive draft in
         the caller's own tenant — at minimum a name and a model.
 
-        NOT IDEMPOTENT: every successful call creates a new agent row.
-        Retrying a timed-out call can create a duplicate draft (itself
-        inactive, visible and deletable, not a running side effect, but still
-        a duplicate — do not retry blindly).
+        Every successful call creates a new agent row, except a call that
+        carries an `idempotency_key` an earlier call already used: that returns
+        the first agent with `already_created: true` and creates nothing.
+        Without a key, retrying a timed-out call can create a duplicate draft
+        — check with mspbotsagent_list_agents first, do not retry blindly.
 
         The created agent is switched off — it does not run and fires no
         trigger — until a person turns it on in the platform's Agents UI. No
@@ -1340,6 +1402,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             body["recursionLimit"] = recursion_limit
         if owners:
             body["owners"] = [{"userId": u} for u in owners]
+        if idempotency_key and idempotency_key.strip():
+            body["idempotencyKey"] = idempotency_key.strip()
 
         try:
             result = await client.post("/api/agents", body)
@@ -1354,6 +1418,11 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         data = result.get("data") or {}
         out = {field: data.get(field) for field in _AGENT_UPLOAD_RESPONSE_FIELDS}
         out["tenant"] = _tenant_of(data, client)
+
+        # PRD-22963: the key already made this agent (an earlier attempt of the same request). Nothing new
+        # was created, so connectors and triggers are not applied again: report what the agent has now.
+        if result.get("existing"):
+            return await _already_created(client, out, data.get("id"), resolved_connectors, triggers)
 
         # PRD-22561: apply the validated selection one by one. The agent already exists and is off;
         # a failure is reported, never retried (the upload is not idempotent) and never rolled back.
@@ -1421,6 +1490,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         owners: _P_OWNERS = None,
         connectors: _P_CONNECTORS = None,
         triggers: _P_TRIGGERS = None,
+        idempotency_key: _P_IDEMPOTENCY_KEY = None,
     ) -> str:
         """Check an agent package BEFORE uploading it. Same parameters as
         mspbotsagent_upload_agent; nothing is created or changed.
@@ -1428,6 +1498,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         Runs every check upload_agent runs before creating an agent and returns
         the same error text it would (a missing connector is named, a taken
         name too); otherwise `valid: true`. See mspbotsagent_list_connections.
+        With an `idempotency_key`: `already_created: true` names the agent
+        that key made; `valid: true` then means no create happened.
         """
         checked, problem = await _precheck_upload(
             client_factory,
@@ -1441,6 +1513,28 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         )
         if checked is None:
             return problem
+        # PRD-22963: a key that already made an agent answers first; the name check below would call it "taken".
+        key = (idempotency_key or "").strip()
+        if key:
+            try:
+                made = await checked.client.get("/api/agents", params={"idempotencyKey": key, "pageSize": 1})
+            except AgentError as e:
+                return e.to_envelope()
+            made_rows = ((made or {}).get("data") or {}).get("list") or []
+            agent = next((r for r in made_rows if isinstance(r, dict) and r.get("id")), None)
+            if agent:
+                return dump_json(
+                    {
+                        "valid": False,
+                        "already_created": True,
+                        "agent": {
+                            "id": agent["id"],
+                            "name": agent.get("name"),
+                            "url": checked.client.agent_url(agent["id"]),
+                        },
+                        "message": _ALREADY_CREATED_NOTE,
+                    }
+                )
         # Best effort: the platform refuses a duplicate name at create time with this same text.
         wanted = name.strip()
         try:
