@@ -175,6 +175,22 @@ def _rules_missing_rubric(rules: Any) -> list[int]:
     ]
 
 
+def _template_of(metadata: Any) -> dict[str, Any] | None:
+    """PRD-22961: the template an agent was installed from (id and version only), else None.
+
+    Reads `metadata.origin`; the rest of the metadata is never passed on. `version` is None for an
+    agent installed before the platform recorded it.
+    """
+    origin = metadata.get("origin") if isinstance(metadata, dict) else None
+    if not isinstance(origin, dict) or origin.get("kind") != "marketplace":
+        return None
+    tid, rev = origin.get("templateId"), origin.get("templateRev")
+    if not isinstance(tid, str) or not tid:
+        return None
+    ok = isinstance(rev, int) and not isinstance(rev, bool)
+    return {"id": tid, "version": rev if ok else None}
+
+
 async def _fetch_agent_data(client: AgentClient, agent_id: str) -> Any:
     result = await client.get(f"/api/agents/{agent_id}")
     return (result or {}).get("data", {}) or {}
@@ -1224,6 +1240,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             return e.to_envelope()
         detail = {field: data.get(field) for field in _AGENT_DETAIL_FIELDS}
         detail["tenant"] = _tenant_of(data, client)
+        detail["template"] = _template_of(data.get("metadata"))  # PRD-22961
         # PRD-22561: connectors and triggers come from the config read, only after the agent
         # read above succeeded (so another tenant's id still ends in the not-found error). A
         # failing config read degrades to nulls, it does not fail the call.

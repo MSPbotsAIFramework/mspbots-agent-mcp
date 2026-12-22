@@ -24,6 +24,9 @@ EXPECTED_TOOLS = {
     # PRD-22579
     "mspbotsagent_list_connections": (set(), {"readOnlyHint"}),
     "mspbotsagent_list_skills": (set(), {"readOnlyHint"}),
+    # PRD-22961
+    "mspbotsagent_list_templates": (set(), {"readOnlyHint"}),
+    "mspbotsagent_get_template": ({"template_id"}, {"readOnlyHint"}),
     "mspbotsagent_validate_agent": ({"name", "model"}, {"readOnlyHint"}),
     "mspbotsagent_list_connector_tools": (
         {"agent_id", "capability_id"},

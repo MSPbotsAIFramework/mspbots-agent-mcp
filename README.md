@@ -247,10 +247,12 @@ agent row.
 | Tool | What it does | Parameters |
 |---|---|---|
 | `mspbotsagent_list_agents` | List the caller's own tenant's agents: `id` / `name` / `status` / `active` / `owners` (read-only) | `search` (name/description/model substring), `page` (default 1), `page_size` (default 20, max 100) |
-| `mspbotsagent_get_agent` | Read one agent's full definition (plus `url`, the agent's `/next/agent/<id>` page link on the host of the call; `upload_agent` and `update_agent` replies carry it too): name, description, model, prompt, `permission`, `interruptOn`, `review`, `approval`, `steps`/`toolCallLimit`/`recursionLimit`, status, `active`, `owners`, plus the selected `connectors`, the platform's always-on `system_connectors` and the `triggers` (null with `config_unavailable` if that read fails), and `approver` (per-tool Approver of the tools that ask first; null with `approver_unavailable` if that read fails) (read-only) | `agent_id` (required) |
+| `mspbotsagent_get_agent` | Read one agent's full definition (plus `url`, the agent's `/next/agent/<id>` page link on the host of the call; `upload_agent` and `update_agent` replies carry it too): name, description, model, prompt, `permission`, `interruptOn`, `review`, `approval`, `steps`/`toolCallLimit`/`recursionLimit`, status, `active`, `owners`, plus the selected `connectors`, the platform's always-on `system_connectors` and the `triggers` (null with `config_unavailable` if that read fails), `template` (`id` and `version` of the marketplace template it was installed from; null if none; PRD-22961), and `approver` (per-tool Approver of the tools that ask first; null with `approver_unavailable` if that read fails) (read-only) | `agent_id` (required) |
 | `mspbotsagent_upload_agent` | Upload a locally built agent definition as a new agent that starts switched off (only a person switches it on in Agent Hub or on the agent page) with the restricted permission default; optional `connectors` and `triggers` are validated before anything is created (unknown or not-installed connector, or invalid trigger, refuses the call) and read back in the answer, `partial: true` if one write fails after creation; `prompt` must end with the "How to write your final reply" section from the server instructions | `name` (required), `model` (required), `prompt`, `description`, `permission`, `interrupt_on`, `review` (`{rules, max_iterations}`), `approval` (`{rules}`), `steps`, `tool_call_limit`, `recursion_limit`, `owners` (tenant user ids; optional when you are signed in as a person through the Connector: you become the owner and creator, required with the workspace key alone), `connectors` (ids or integration keys, max 20), `triggers` (max 10; no `enabled`/`run`) |
 | `mspbotsagent_validate_agent` | Check an agent package before uploading it: runs every check `upload_agent` runs before creating an agent and returns the same error text (a missing connector is named; a taken name too), or `valid: true`; read-only, nothing is created | same as `mspbotsagent_upload_agent` |
 | `mspbotsagent_list_skills` | List the skills available to agents in the tenant (MSPbots and the tenant's own): name, scope, one-line description, enabled; read-only | none |
+| `mspbotsagent_list_templates` | List the marketplace templates offered to the tenant (the Create Agent page list), newest first: `id`, `name`, `purpose`, `version`, `kind`, `updated`, `publisher`, `connectors`; never the tenants a template is offered to or publisher ids; read-only (PRD-22961) | `kind` (optional: `agent` or `sop`) |
+| `mspbotsagent_get_template` | Read one marketplace template in full: the summary plus `agent`, `skills`, `connectors` with allowed / denied tools, `onboarding_prompt`, `sop` and `missing_connectors` (what the tenant lacks); an id not offered to the tenant is "Template not found"; read-only (PRD-22961) | `template_id` (required) |
 
 `get_agent`, `upload_agent` and `update_agent` results carry `tenant` (`id`, and `name` when the platform sends it): the tenant the call ran in.
 
@@ -575,6 +577,8 @@ otherwise. `Listed: no` tools are not registered today and keep their class for 
 | `mspbotsagent_list_connector_tools` | Read | yes |
 | `mspbotsagent_list_runs` | Read | yes |
 | `mspbotsagent_list_skills` | Read | yes |
+| `mspbotsagent_list_templates` | Read | yes |
+| `mspbotsagent_get_template` | Read | yes |
 | `mspbotsagent_list_sops` | Read | yes |
 | `mspbotsagent_list_subagents` | Read | yes |
 | `mspbotsagent_list_triggers` | Read | yes |

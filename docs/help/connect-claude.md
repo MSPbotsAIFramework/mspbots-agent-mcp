@@ -52,7 +52,8 @@ These are all the tools the connector offers today.
 | `mspbotsagent_clear_sop_section` | Permanently delete the data of one whole SOP Author module. |
 | `mspbotsagent_delete_agent_skill` | Delete one of an agent's own skills (asks first when the agent is switched on). |
 | `mspbotsagent_delete_trigger` | Stop and remove a trigger for good. |
-| `mspbotsagent_get_agent` | Read one agent's full definition. |
+| `mspbotsagent_get_agent` | Read one agent's full definition, including the template it was installed from. |
+| `mspbotsagent_get_template` | Read one marketplace template in full, with the connectors your workspace is missing. |
 | `mspbotsagent_get_agent_approval` | Check which of an agent's actions need a human to approve first. |
 | `mspbotsagent_get_agent_evaluation` | Check whether an agent reviews its own output before finishing. |
 | `mspbotsagent_get_agent_permissions` | Check what an agent is allowed to do and when it must pause for a person. |
@@ -86,6 +87,7 @@ These are all the tools the connector offers today.
 | `mspbotsagent_list_runs` | List recent runs of one agent or of the whole workspace, newest first. |
 | `mspbotsagent_list_skills` | List the skills available to agents in your workspace. |
 | `mspbotsagent_list_sops` | List the SOPs, the procedures your agents follow. |
+| `mspbotsagent_list_templates` | List the marketplace templates offered to your workspace. |
 | `mspbotsagent_list_subagents` | List the other agents an agent can hand work to. |
 | `mspbotsagent_list_triggers` | List what is set up to run an agent automatically. |
 | `mspbotsagent_list_versions` | List an agent's versions, newest first, with who changed what and when. |

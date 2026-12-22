@@ -180,6 +180,7 @@ async def test_get_agent_projects_full_definition():
         "createdBy": "user_lan",
         "createdByLabel": "Lan Tom",
         "policyError": False,
+        "template": None,  # PRD-22961: no metadata.origin
         # PRD-22561: this stub answers the config read with the agent row, which has no
         # connectors/triggers sections, so the read degrades to nulls.
         "connectors": None,
@@ -194,6 +195,29 @@ async def test_get_agent_projects_full_definition():
         ("/api/agents/agt_01HX0001/config", None),
         ("/api/agents/agt_01HX0001/tool-approvers", None),
     ]
+
+
+# PRD-22961 TC-TPL-011: the template an agent came from, and nothing else of its metadata.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("metadata", "expected"),
+    [
+        ({"origin": {"kind": "marketplace", "templateId": "tpl_x", "templateRev": 3}, "other": "x"}, {"id": "tpl_x", "version": 3}),
+        ({"origin": {"kind": "marketplace", "templateId": "tpl_x"}}, {"id": "tpl_x", "version": None}),
+        ({"origin": {"kind": "marketplace", "templateId": "tpl_x", "templateRev": True}}, {"id": "tpl_x", "version": None}),
+        ({"origin": {"kind": "copy", "templateId": "tpl_x", "templateRev": 1}}, None),
+        ({"origin": {"kind": "marketplace", "templateId": ""}}, None),
+        ({"other": "x"}, None),
+        (None, None),
+    ],
+)
+async def test_get_agent_template_field(metadata, expected):
+    client = _StubClient(get_response={"success": True, "data": {"id": "agt_1", "name": "A", "metadata": metadata}})
+    payload = await _call(client, "mspbotsagent_get_agent", {"agent_id": "agt_1"})
+
+    assert payload["template"] == expected
+    assert "metadata" not in payload
+    assert "other" not in json.dumps(payload)
 
 
 # AC5: reject before any request is sent.
