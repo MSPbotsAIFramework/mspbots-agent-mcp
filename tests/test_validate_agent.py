@@ -90,3 +90,13 @@ async def test_extra_argument_refused(key):  # TC-VAL-007
     agents.register(mcp, lambda: FakeClient())
     with pytest.raises(Exception, match=key):
         await mcp.call_tool("mspbotsagent_validate_agent", {"name": "a", "model": "m", key: True})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("args", [{}, {"model": None}, {"model": " "}])
+async def test_model_omitted_is_valid_and_writes_nothing(args):  # TC-MDEF-019
+    client = FakeClient()
+    out = json.loads(await call(client, "mspbotsagent_validate_agent", name="ok", **args))
+
+    assert out["valid"] is True
+    assert client.writes == []

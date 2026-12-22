@@ -252,13 +252,46 @@ async def test_upload_agent_rejects_missing_name_before_calling_api():
     assert client.posts == []
 
 
+# PRD-22962: model is optional; absent, null and blank all mean the Normal tier.
 @pytest.mark.asyncio
-async def test_upload_agent_rejects_missing_model_before_calling_api():
+@pytest.mark.parametrize("args", [{}, {"model": None}, {"model": ""}, {"model": "   "}])
+async def test_upload_agent_model_omitted_is_sent_as_normal(args):  # TC-MDEF-003/020
     client = _StubClient()
-    payload = await _call(client, "mspbotsagent_upload_agent", {"name": "qa-agent", "model": "   "})
+    await _call(client, "mspbotsagent_upload_agent", {"name": "qa-agent", **args})
 
-    assert payload["error"]["code"] == "invalid_argument"
+    assert client.posts[0][1]["model"] == "Normal"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model, sent", [("High", "High"), ("  azure/gpt-5.4 ", "azure/gpt-5.4")])
+async def test_upload_agent_explicit_model_is_forwarded_trimmed(model, sent):  # TC-MDEF-005
+    client = _StubClient()
+    await _call(client, "mspbotsagent_upload_agent", {"name": "qa-agent", "model": model})
+
+    assert client.posts[0][1]["model"] == sent
+
+
+@pytest.mark.asyncio
+async def test_upload_agent_non_string_model_is_refused_before_calling_api():  # TC-MDEF-021
+    client = _StubClient()
+    with pytest.raises(Exception):
+        await _call(client, "mspbotsagent_upload_agent", {"name": "qa-agent", "model": 5})
+
     assert client.posts == []
+
+
+@pytest.mark.asyncio
+async def test_both_tools_advertise_the_same_optional_model_contract():  # TC-MDEF-018
+    from mcp.server.fastmcp import FastMCP
+
+    mcp = FastMCP("t")
+    agents.register(mcp, lambda: None)
+    tools = {t.name: t for t in await mcp.list_tools()}
+    for name in ("mspbotsagent_upload_agent", "mspbotsagent_validate_agent"):
+        schema = tools[name].inputSchema
+        assert "model" not in schema.get("required", [])
+        text = schema["properties"]["model"]["description"]
+        assert all(tier in text for tier in ("Highest", "High", "Normal", "Low")) and "Leave it out" in text
 
 
 # TC-AGTMCP-005 / AC3, AC4
