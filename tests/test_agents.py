@@ -64,6 +64,27 @@ def _agent_row(**overrides):
     return row
 
 
+# PRD-22961 TC-TPL-015: template on list rows, nothing else from metadata
+@pytest.mark.asyncio
+async def test_list_agents_rows_carry_template_id_and_version_only():
+    def origin(**o):
+        return {"origin": {"kind": "marketplace", "templateId": "tpl_1", **o}, "other": "secret"}
+
+    rows = [
+        _agent_row(id="a1", metadata=origin(templateRev=4)),
+        _agent_row(id="a2", metadata=origin()),
+        _agent_row(id="a3", metadata={"note": "x"}),
+        _agent_row(id="a4"),
+    ]
+    client = _StubClient(get_response={"success": True, "data": {"list": rows, "total": 4, "page": 1, "pageSize": 20}})
+    payload = await _call(client, "mspbotsagent_list_agents", {})
+    got = {r["id"]: r for r in payload["list"]}
+    assert got["a1"]["template"] == {"id": "tpl_1", "version": 4}
+    assert got["a2"]["template"] == {"id": "tpl_1", "version": None}
+    assert got["a3"]["template"] is None and got["a4"]["template"] is None
+    assert all("metadata" not in r and "other" not in json.dumps(r) for r in payload["list"])
+
+
 # TC-AGTMCP-001 / AC1
 @pytest.mark.asyncio
 async def test_list_agents_projects_documented_fields_only():
@@ -88,6 +109,7 @@ async def test_list_agents_projects_documented_fields_only():
             "status": "ready",
             "active": False,
             "owners": [],
+            "template": None,
         }
     ]
     assert "running" not in payload["list"][0]

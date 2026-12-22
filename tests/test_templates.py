@@ -10,14 +10,14 @@ from mspbots_agent_mcp.tools import templates
 
 ROW = {
     "id": "tpl_x", "name": "Phone Intake", "purpose": "Answers the phone", "version": 3, "kind": "agent",
-    "updated": "2026-12-10T09:30:00", "publisher": "MSPbots", "connectors": ["HaloPSA"],
+    "updated": "2026-12-10T09:30:00", "publisher": "MSPbots", "connectors": [{"id": "c1", "name": "HaloPSA", "integration": "halopsa"}],
 }
 DETAIL = {
     **ROW,
     "agent": {"model": "m", "prompt": "p", "permission": {"Bash": "ask"}, "interruptOn": {"x": True}, "steps": 5,
               "toolCallLimit": 7, "recursionLimit": 9, "review": {"rules": [], "max_iterations": 3}},
     "skills": [{"ref": "s1", "name": "S"}],
-    "connectors": [{"ref": "c1", "name": "HaloPSA", "tools": {"allow": None, "deny": ["del"]}}],
+    "connectors": [{"id": "c1", "name": "HaloPSA", "integration": "halopsa", "tools": {"allow": None, "deny": ["del"]}}],
     "onboardingPrompt": "Welcome", "sop": None, "missingConnectors": ["Twilio"],
 }
 
@@ -88,3 +88,13 @@ async def test_tools_are_read_only():
     tools = {t.name: t for t in await mcp.list_tools()}
     for name in ("mspbotsagent_list_templates", "mspbotsagent_get_template"):
         assert tools[name].annotations.readOnlyHint is True
+
+
+@pytest.mark.asyncio
+async def test_get_description_says_missing_means_not_offered():  # TC-TPL-016
+    mcp = FastMCP("t")
+    templates.register(mcp, lambda: None)
+    tool = next(t for t in await mcp.list_tools() if t.name == "mspbotsagent_get_template")
+    text = " ".join(tool.description.split())
+    assert "does not offer to this tenant" in text
+    assert "does not say whether the tenant has connected them" in text

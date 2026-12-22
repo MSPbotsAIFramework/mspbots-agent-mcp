@@ -37,7 +37,6 @@ def _detail(row: dict[str, Any]) -> dict[str, Any]:
             "review": agent.get("review"),
         },
         "skills": row.get("skills") or [],
-        # The detail route answers connectors as objects (ref, name, tools), not the summary's names.
         "connectors": row.get("connectors") or [],
         "onboarding_prompt": row.get("onboardingPrompt"),
         "sop": row.get("sop"),
@@ -57,7 +56,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         """The marketplace templates offered to this tenant, newest first: the
         same list the Create Agent page shows. One summary row each: `id`,
         `name`, `purpose`, `version`, `kind` (agent or sop), `updated`,
-        `publisher` (display name) and `connectors` (names). Content is not
+        `publisher` (display name) and `connectors` (each `{id, name,
+        integration}`; `integration` is null when unknown). Content is not
         returned; use mspbotsagent_get_template. Read only.
         """
         client = client_factory()
@@ -77,10 +77,10 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     ) -> str:
         """One marketplace template in full: the summary fields plus `agent`
         (model, prompt, permission, interrupt_on, limits, review), `skills`,
-        `connectors` with the tools each allows or denies, `onboarding_prompt`,
-        `sop` (null for an agent template) and `missing_connectors` (the
-        connectors this tenant lacks, as on the Create Agent page). An id that
-        does not exist, or is not offered to this tenant, returns a structured
+        `connectors` (`{id, name, integration}` and allowed/denied tools),
+        `onboarding_prompt`, `sop` and `missing_connectors`: connectors the
+        platform does not offer to this tenant. This does not say whether the
+        tenant has connected them. An unknown or unoffered id returns a
         not-found error. Read only.
         """
         client = client_factory()

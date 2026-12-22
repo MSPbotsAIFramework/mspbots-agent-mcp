@@ -1180,7 +1180,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         page: Annotated[int, Field(ge=1, description="1-based page number.")] = 1,
         page_size: Annotated[int, Field(ge=1, description="Rows per page (max 100).")] = 20,
     ) -> str:
-        """List the caller's own tenant's agents: id, name, status, active, owners.
+        """List the caller's own tenant's agents: id, name, status, active, owners,
+        template (id and version it was installed from, or null).
 
         Scoped to the caller's own tenant — another tenant's agents never
         appear here, under any page or search value. Use to find an agent by
@@ -1205,7 +1206,10 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         rows = data.get("list") if isinstance(data.get("list"), list) else []
         projected = {
             "list": [
-                {field: row.get(field) for field in _AGENT_LIST_FIELDS}
+                {
+                    **{field: row.get(field) for field in _AGENT_LIST_FIELDS},
+                    "template": _template_of(row.get("metadata")),  # PRD-22961
+                }
                 for row in rows
                 if isinstance(row, dict)
             ],
