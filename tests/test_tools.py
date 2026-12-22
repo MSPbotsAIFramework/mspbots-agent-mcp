@@ -27,7 +27,7 @@ EXPECTED_TOOLS = {
     # PRD-22961
     "mspbotsagent_list_templates": (set(), {"readOnlyHint"}),
     "mspbotsagent_get_template": ({"template_id"}, {"readOnlyHint"}),
-    "mspbotsagent_validate_agent": ({"name", "model"}, {"readOnlyHint"}),
+    "mspbotsagent_validate_agent": ({"name"}, {"readOnlyHint"}),
     "mspbotsagent_list_connector_tools": (
         {"agent_id", "capability_id"},
         {"readOnlyHint"},
@@ -94,7 +94,7 @@ EXPECTED_TOOLS = {
     # agent inventory: list / read / upload (PRD-22084)
     "mspbotsagent_list_agents": (set(), {"readOnlyHint"}),
     "mspbotsagent_get_agent": ({"agent_id"}, {"readOnlyHint"}),
-    "mspbotsagent_upload_agent": ({"name", "model"}, set()),
+    "mspbotsagent_upload_agent": ({"name"}, set()),
     # SOP author
     "mspbotsagent_get_sop_name": ({"agent_id"}, {"readOnlyHint"}),
     "mspbotsagent_set_sop_name": ({"agent_id", "value"}, {"destructiveHint", "idempotentHint"}),

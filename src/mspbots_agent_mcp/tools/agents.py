@@ -634,7 +634,23 @@ async def confirmed_change(
 # PRD-22579: upload_agent and validate_agent take exactly the same parameters (one definition).
 _P_NAME = Annotated[str, Field(description="Agent name — required, must be unique in the tenant.")]
 
-_P_MODEL = Annotated[str, Field(description='Model id, e.g. "azure/gpt-5.4" — required.')]
+def effective_model(model: str | None) -> str:
+    """Absent, null or blank model means the default tier; anything else is sent trimmed."""
+    return model.strip() if model and model.strip() else DEFAULT_AGENT_MODEL
+
+
+# PRD-22962: optional. Leaving it out stores the agent on the Normal tier; the platform decides who may
+# name a specific model id (internal staff by role), so the tool only describes the four tiers.
+DEFAULT_AGENT_MODEL = "Normal"
+_P_MODEL = Annotated[
+    str | None,
+    Field(
+        description=(
+            "Model tier: Highest, High, Normal or Low. Leave it out for Normal, "
+            "the default for a new agent. Do not invent a model id."
+        )
+    ),
+]
 
 _P_PROMPT = Annotated[str | None, Field(description=f"System prompt / instructions. {PROMPT_PARAM_SENTENCE}")]
 
@@ -747,7 +763,6 @@ async def _precheck_upload(
     client_factory: Callable[[], AgentClient | None],
     *,
     name: str,
-    model: str,
     permission: dict | None,
     interrupt_on: dict | None,
     review: dict | None,
@@ -761,8 +776,6 @@ async def _precheck_upload(
     """
     if not name or not name.strip():
         return None, error_envelope("invalid_argument", "name is required", False)
-    if not model or not model.strip():
-        return None, error_envelope("invalid_argument", "model is required", False)
 
     client = client_factory()
     if client is None:
@@ -1345,7 +1358,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     @append_to_doc(PAGE_LINK_SENTENCE)
     async def mspbotsagent_upload_agent(
         name: _P_NAME,
-        model: _P_MODEL,
+        model: _P_MODEL = None,
         prompt: _P_PROMPT = None,
         description: _P_DESCRIPTION = None,
         permission: _P_PERMISSION = None,
@@ -1361,7 +1374,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         idempotency_key: _P_IDEMPOTENCY_KEY = None,
     ) -> str:
         """Upload a locally built agent definition as a new, inactive draft in
-        the caller's own tenant — at minimum a name and a model.
+        the caller's own tenant — only a name is required; omit `model` for Normal.
 
         Every successful call creates a new agent row, except a call that
         carries an `idempotency_key` an earlier call already used: that returns
@@ -1390,7 +1403,6 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         checked, problem = await _precheck_upload(
             client_factory,
             name=name,
-            model=model,
             permission=permission,
             interrupt_on=interrupt_on,
             review=review,
@@ -1402,7 +1414,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         client, permission, interrupt_on = checked.client, checked.permission, checked.interrupt_on
         resolved_connectors = checked.connectors
 
-        body: dict = {"name": name.strip(), "model": model.strip()}
+        body: dict = {"name": name.strip(), "model": effective_model(model)}
         if prompt is not None:
             body["prompt"] = prompt
         if description is not None:
@@ -1498,7 +1510,7 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
     async def mspbotsagent_validate_agent(
         name: _P_NAME,
-        model: _P_MODEL,
+        model: _P_MODEL = None,
         prompt: _P_PROMPT = None,
         description: _P_DESCRIPTION = None,
         permission: _P_PERMISSION = None,
@@ -1525,7 +1537,6 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         checked, problem = await _precheck_upload(
             client_factory,
             name=name,
-            model=model,
             permission=permission,
             interrupt_on=interrupt_on,
             review=review,
