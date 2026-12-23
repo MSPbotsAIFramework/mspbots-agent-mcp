@@ -246,6 +246,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         notification_recipients,
         skills,
         sop_author,
+        rehearse,
         runs,
         schedule,
         sops,
@@ -275,6 +276,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     watches.register(registrar, client_factory, get_run_ids_from_context)
     runs.register(registrar, client_factory)
     agent_message.register(registrar, client_factory)
+    rehearse.register(registrar, client_factory)  # PRD-22393
     schedule.register(registrar, client_factory, get_caller_from_context)
     teams_channel.register(registrar, client_factory, get_caller_from_context)
 
