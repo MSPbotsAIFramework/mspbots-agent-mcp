@@ -14,6 +14,7 @@ from ._json import error_envelope
 _APP_PREFIX = "/apps/mb-platform-agent"
 # PRD-22710: the Headless v1 agent page, under the same prefix.
 _AGENT_PAGE = "/next/agent"
+_RUN_PAGE = "/next/run"
 
 _TIMEOUT = httpx.Timeout(connect=5.0, read=30.0, write=10.0, pool=5.0)
 _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
@@ -120,6 +121,11 @@ class AgentClient:
     def run_url(self, agent_id: str, run_id: str) -> str:
         """PRD-22710: one run on that page (the `?run=` form is an assumption; see the ticket doc)."""
         return f"{self.agent_url(agent_id)}?run={quote(str(run_id), safe='')}"
+
+    def run_page_url(self, agent_id: str, run_id: str, thread_id: str | None = None) -> str:
+        """PRD-22393: the run page (`/next/run/<agent>~<run>~<thread>`); without a thread the page resolves it."""
+        key = "~".join(quote(str(x), safe="") for x in (agent_id, run_id, thread_id) if x)
+        return f"{self._base_url}{_RUN_PAGE}/{key}"
 
     def _headers(self) -> dict[str, str]:
         headers = {

@@ -36,6 +36,10 @@ class FakeClient:
     def run_url(self, agent_id, run_id):
         return f"https://host/next/agent/{agent_id}?run={run_id}"
 
+    def run_page_url(self, agent_id, run_id, thread_id=None):
+        key = "~".join([agent_id, run_id] + ([thread_id] if thread_id else []))
+        return f"https://host/next/run/{key}"
+
 
 def _state(status, **extra):
     return {"success": True, "data": {"status": status, "runId": "run-1", "threadId": "th-1", "ticketId": "48102", "agentName": "Password reset", **extra}}
@@ -106,7 +110,7 @@ async def test_polling_stops_at_wait_seconds_with_run_id_and_link(fake_clock):
     assert 3 <= len(reads) <= 6  # every 3 s up to the limit
     assert len(client.posts) == 1
     assert "still running" in text
-    assert "Run: run-1 · Link: https://host/next/agent/a1?run=run-1" in text
+    assert "Run: run-1 · Link: https://host/next/run/a1~run-1~th-1" in text
     assert "run_id=run-1" in text
 
 
@@ -138,7 +142,7 @@ async def test_ended_result_lists_steps_held_writes_credits_and_link():
     )
     text = await call(client, {"agent_id": "a1", "ticket_id": "48102"})
     assert text.startswith("Rehearsal of Password reset on ticket 48102 (HaloPSA): success")
-    assert "Run: run-1 · Link: https://host/next/agent/a1?run=run-1" in text
+    assert "Run: run-1 · Link: https://host/next/run/a1~run-1~th-1" in text
     assert "Steps:" in text
     assert "Writes held (nothing was changed): 2" in text
     assert "- HaloPSA · Tickets add action · ticket 48102 · note=Reset link sent" in text
@@ -209,3 +213,36 @@ async def test_secret_looking_values_in_held_writes_are_masked():
     client = FakeClient(reads=[_state("success", heldWrites=held)], detail={})
     text = await call(client, {"agent_id": "a1", "run_id": "run-1"})
     assert "sk-abcdefghijklmnopqrstuvwxyz123456" not in text
+
+
+@pytest.mark.asyncio
+async def test_steps_one_line_per_tool_call_not_cut():
+    """PRD-22393 TC-RHA-023: the tools of one agent turn are not joined and cut into one line."""
+    tools = ["halopsa_tickets_get", "halopsa_lookups_get", "halopsa_add_action", "halopsa_tickets_update_status_with_long_name"]
+    client = FakeClient(
+        start=STARTED,
+        reads=[_state("success", heldWrites=HELD)],
+        detail={"steps": [{"tools": tools, "status": "success"}], "credits": 1},
+    )
+    text = await call(client, {"agent_id": "a1", "ticket_id": "48102"})
+    lines = text.splitlines()
+    numbered = [ln for ln in lines if ln[:1].isdigit()]
+    assert len(numbered) == 4
+    for i, name in enumerate(tools, 1):
+        assert any(ln.startswith(f"{i}. {name}") for ln in numbered)
+    assert "truncated" not in text
+
+
+@pytest.mark.asyncio
+async def test_link_is_run_page_url():
+    """PRD-22393 TC-RHA-024: the ended result links the run page, not the agent page with ?run=."""
+    ended = await call(FakeClient(start=STARTED, reads=[_state("success")], detail={}), {"agent_id": "a1", "ticket_id": "48102"})
+    assert "Link: https://host/next/run/a1~run-1~th-1" in ended
+    assert "?run=" not in ended
+
+
+@pytest.mark.asyncio
+async def test_still_running_link_is_run_page_url():
+    running = await call(FakeClient(start=STARTED, reads=[_state("running")]), {"agent_id": "a1", "ticket_id": "48102", "wait_seconds": 0})
+    assert "Link: https://host/next/run/a1~run-1~th-1" in running
+    assert "?run=" not in running

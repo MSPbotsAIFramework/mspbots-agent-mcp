@@ -19,7 +19,7 @@ from .._json import error_envelope
 from ..api_client import AgentClient, AgentError
 from ._annotations import WRITE
 from ._common import NO_TOKEN
-from ._run_text import cost_text, mask_text, steps_block
+from ._run_text import MAX_STEPS, cost_text, mask_text, short, status_label
 
 TOOL = "mspbotsagent_rehearse_agent"
 WAIT_LIMIT = 120  # seconds; below send_agent_message's 300 s turn so a client never times out first
@@ -52,15 +52,38 @@ def _still_running(agent_id: str, run_id: str, url: str, head: str) -> str:
     ])
 
 
+def _tool_steps(steps: Any) -> list[str]:
+    """PRD-22393: one complete numbered line per tool call. A rehearsal is one agent turn with several tool
+    calls, so the shared steps_block (one line per step, tool names cut at 120) would show one cut line."""
+    rows: list[tuple[str, dict]] = []
+    for step in steps if isinstance(steps, list) else []:
+        if isinstance(step, dict):
+            rows += [(str(t), step) for t in step.get("tools") or []] or [("agent turn", step)]
+    if not rows:
+        return ["Steps: none recorded"]
+    lines = ["Steps:"]
+    for i, (name, step) in enumerate(rows[:MAX_STEPS], 1):
+        line = f"{i}. {name} - {status_label(step.get('status'))}"
+        out = step.get("output")
+        text = (out.get("text") or out.get("summary") or "") if isinstance(out, dict) else (out or "")
+        if text and len(step.get("tools") or []) <= 1:
+            line += f": {short(text, 160)}"
+        lines.append(line)
+    if len(rows) > MAX_STEPS:
+        lines.append(f"... truncated, {len(rows) - MAX_STEPS} more steps")
+    return lines
+
+
 async def _result_text(client: AgentClient, agent_id: str, state: dict, head: str) -> str:
     run_id = str(state.get("runId") or "")
     status = state.get("status")
     outcome = "success" if status == "success" else (f"failed: {state.get('error') or 'run failed'}" if status == "failed" else "stopped")
-    lines = [f"{head}: {outcome}", f"Run: {run_id} · Link: {client.run_url(agent_id, run_id)}"]
+    link = client.run_page_url(agent_id, run_id, state.get("threadId"))
+    lines = [f"{head}: {outcome}", f"Run: {run_id} · Link: {link}"]
     detail: dict | None = None
     try:
         detail = _data(await client.get(f"/api/agents/{agent_id}/runs/{run_id}", params={"threadId": state.get("threadId")}))
-        lines += steps_block(detail.get("steps"))
+        lines += _tool_steps(detail.get("steps"))
     except AgentError as e:
         lines.append(f"Steps: unavailable ({e.message})")
     held = [h for h in state.get("heldWrites") or [] if isinstance(h, dict)]
@@ -137,7 +160,6 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
                 )
 
         run_id = str(run_id)
-        url = client.run_url(agent_id, run_id)
         deadline = _now() + wait_seconds
         while True:
             try:
@@ -152,5 +174,5 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             if state.get("status") != "running":
                 return await _result_text(client, agent_id, state, head)
             if _now() >= deadline:
-                return _still_running(agent_id, run_id, url, head)
+                return _still_running(agent_id, run_id, client.run_page_url(agent_id, run_id, state.get("threadId")), head)
             await _sleep(min(POLL_SECONDS, max(0.0, deadline - _now())))

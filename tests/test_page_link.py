@@ -80,3 +80,11 @@ async def test_descriptions_carry_the_link_sentence_and_no_old_hub_link():
     for name in ("upload_agent", "get_agent", "update_agent", "list_runs", "get_run"):
         assert PAGE_LINK_SENTENCE in tools[f"mspbotsagent_{name}"].description, name
     assert all("/soplibrary/author" not in t.description for t in tools.values())
+
+
+# PRD-22393 TC-RHA-024: the rehearsal link is the run page, with or without the thread
+def test_run_page_url_is_agent_run_thread_key():
+    client = AgentClient("tok", "https://h", "t")
+    base = "https://h/apps/mb-platform-agent/next/run"
+    assert client.run_page_url("a1", "r1", "t1") == f"{base}/a1~r1~t1"
+    assert client.run_page_url("a1", "r1") == f"{base}/a1~r1"
