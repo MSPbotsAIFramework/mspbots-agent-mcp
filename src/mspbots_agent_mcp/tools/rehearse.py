@@ -78,7 +78,8 @@ async def _result_text(client: AgentClient, agent_id: str, state: dict, head: st
     run_id = str(state.get("runId") or "")
     status = state.get("status")
     outcome = "success" if status == "success" else (f"failed: {state.get('error') or 'run failed'}" if status == "failed" else "stopped")
-    lines = [f"{head}: {outcome}", f"Run: {run_id} · Link: {client.run_page_url(agent_id, run_id, state.get("threadId"))}"]
+    link = client.run_page_url(agent_id, run_id, state.get("threadId"))
+    lines = [f"{head}: {outcome}", f"Run: {run_id} · Link: {link}"]
     detail: dict | None = None
     try:
         detail = _data(await client.get(f"/api/agents/{agent_id}/runs/{run_id}", params={"threadId": state.get("threadId")}))
