@@ -71,6 +71,8 @@ EXPECTED_TOOLS = {
     "mspbotsagent_run_trigger": ({"task_id"}, {"destructiveHint"}),
     # PRD-22770: a test turn or the builder conversation; starts a real run, not idempotent
     "mspbotsagent_send_agent_message": ({"agent_id", "message", "mode"}, {"destructiveHint"}),
+    # PRD-22393: starts a held-writes rehearsal run (nothing changes outside); with run_id it only reads
+    "mspbotsagent_rehearse_agent": ({"agent_id"}, set()),
     # watches (PRD-22433): the agent says what it waits for and ends; the platform
     # checks it with no model call and wakes the agent. Push can create, so no hints.
     "mspbotsagent_push_watch": ({"agent_id", "key", "instructions", "sources"}, {"destructiveHint"}),
