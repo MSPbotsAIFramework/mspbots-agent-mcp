@@ -246,3 +246,67 @@ async def test_still_running_link_is_run_page_url():
     running = await call(FakeClient(start=STARTED, reads=[_state("running")]), {"agent_id": "a1", "ticket_id": "48102", "wait_seconds": 0})
     assert "Link: https://host/next/run/a1~run-1~th-1" in running
     assert "?run=" not in running
+
+
+# PRD-22395: the result now carries the agent's output, which ends with the comparison section. It is read
+# like the run page's Result (last assistant text, the hidden compare instruction skipped), on start and on
+# read by run id alike.
+SECTION = (
+    "I set the priority to High.\n\n## What I did vs what the technician did\n1 of 1 of my steps match what Dana Lee did\n"
+    "| My step | What the technician did | Mark |\n|---|---|---|\n"
+    "| 1. Set the priority to High (held) | Dana Lee · 12/18/2026 09:12:05 AM UTC · record 48211 | ✓ same |"
+)
+OUTPUT = {"messages": [
+    {"type": "human", "content": "Rehearsal: this ticket has just arrived."},
+    {"type": "ai", "content": "I set the priority to High."},
+    {"type": "human", "content": "Your own work on this ticket is finished...", "additional_kwargs": {"lc_source": "rehearsal_compare"}},
+    {"type": "ai", "content": "", "tool_calls": [{"name": "get_ticket_history", "id": "h1", "args": {}}]},
+    {"type": "tool", "content": "{\"records\": []}", "name": "get_ticket_history"},
+    {"type": "ai", "content": SECTION},
+]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("args", [{"ticket_id": "48102"}, {"run_id": "run-1"}], ids=["start", "read by run id"])
+async def test_start_and_read_both_print_the_output_with_the_section(args):
+    client = FakeClient(start=STARTED, reads=[_state("success", heldWrites=HELD)], detail={"steps": [], "credits": 0.42, "output": OUTPUT})
+    text = await call(client, {"agent_id": "a1", **args})
+    assert "Credits: 0.42 credits" in text
+    assert f"Final reply ({len(SECTION)} characters):\n{SECTION}\nend of reply" in text
+    assert text.index("Credits:") < text.index("## What I did vs what the technician did")
+    assert "Your own work on this ticket is finished" not in text
+    assert len(client.posts) == (1 if "ticket_id" in args else 0)
+
+
+@pytest.mark.asyncio
+async def test_a_long_output_is_masked_and_cut():
+    long = "x" * 9000 + " token=sk-live-abcdefghijklmnopqrstuvwxyz0123"
+    client = FakeClient(reads=[_state("success", heldWrites=[])], detail={"output": {"messages": [{"type": "ai", "content": long}]}})
+    text = await call(client, {"agent_id": "a1", "run_id": "run-1"})
+    assert "Final reply (" in text and ", showing 0-8000):" in text
+    assert "Call get_run again with reply_offset=8000" in text
+    assert "sk-live-abcdefghijklmnopqrstuvwxyz0123" not in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("detail", [{}, {"output": {"messages": []}}, {"output": None}], ids=["no detail", "no messages", "no output"])
+async def test_no_output_says_none(detail):
+    client = FakeClient(reads=[_state("stopped", heldWrites=[])], detail=detail)
+    text = await call(client, {"agent_id": "a1", "run_id": "run-1"})
+    assert text.rstrip().endswith("Output: none")
+
+
+@pytest.mark.asyncio
+async def test_the_output_is_not_read_when_the_run_detail_fails():
+    client = FakeClient(reads=[_state("success", heldWrites=[])], detail={})
+
+    async def failing_get(path, params=None, **kwargs):
+        client.gets.append((path, params))
+        if "/rehearsals/" not in path:
+            raise AgentError(500, "boom")
+        return _state("success", heldWrites=[])
+
+    client.get = failing_get
+    text = await call(client, {"agent_id": "a1", "run_id": "run-1"})
+    assert "Steps: unavailable (boom)" in text
+    assert "Output: none" in text

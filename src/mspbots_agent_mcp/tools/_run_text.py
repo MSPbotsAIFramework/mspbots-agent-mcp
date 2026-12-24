@@ -308,6 +308,7 @@ _HIDDEN_SOURCES = {
     "sop_suffix",
     "compact_summary",
     "task_notification",
+    "rehearsal_compare",  # PRD-22395: the platform's compare instruction in an agent rehearsal
 }
 
 
