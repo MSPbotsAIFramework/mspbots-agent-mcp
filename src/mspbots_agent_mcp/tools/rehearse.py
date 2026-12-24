@@ -2,7 +2,9 @@
 
 Start: POST /api/agents/{id}/rehearse with one ticket id (never retried: a lost response must not start a
 second run). Read: GET /api/agents/{id}/rehearsals/runs/{run_id} (never starts anything). The tool polls the
-read route up to the wait limit; once the run ended it reads the run detail for the steps and the credits.
+read route up to the wait limit; once the run ended it reads the run detail for the steps, the credits and
+the agent's output (PRD-22395: it ends with "What I did vs what the technician did"; the same text the run
+page shows under Result).
 Every refusal (rights, PSA, ticket, already running) is the platform's own text. No PSA-specific code here:
 which PSAs can be rehearsed is decided by the platform.
 """
@@ -19,7 +21,7 @@ from .._json import error_envelope
 from ..api_client import AgentClient, AgentError
 from ._annotations import WRITE
 from ._common import NO_TOKEN
-from ._run_text import MAX_STEPS, cost_text, mask_text, short, status_label
+from ._run_text import MAX_STEPS, cost_text, last_assistant_text, mask_text, reply_block, short, status_label
 
 TOOL = "mspbotsagent_rehearse_agent"
 WAIT_LIMIT = 120  # seconds; below send_agent_message's 300 s turn so a client never times out first
@@ -95,6 +97,10 @@ async def _result_text(client: AgentClient, agent_id: str, state: dict, head: st
     if state.get("approvalsWaiting"):
         lines.append("The run is waiting for an answer in the Agent Platform.")
     lines.append(f"Credits: {cost_text(detail)}")
+    # PRD-22395: the agent's output, read like the run page's Result (last assistant text, hidden messages
+    # skipped); masked and cut by the shared reply block. Start and read by run id share this path.
+    output = last_assistant_text(detail.get("output")) if detail else ""
+    lines += reply_block(output) or ["Output: none"]
     return "\n".join(lines)
 
 
@@ -119,9 +125,10 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
         The agent works one past PSA ticket as it was created; every write is held,
         nothing changes in the PSA or other systems. Give ticket_id to start or run_id
-        to read the result, not both. Returns steps, held writes, credits and the run
-        link; if still running, call again with run_id (never start again). Only
-        agents of the connector's own tenant.
+        to read the result, not both. Returns steps, held writes, credits, the run
+        link and the agent's output, which ends with what it did vs what the
+        technician did; if still running, call again with run_id (never start
+        again). Only agents of the connector's own tenant.
         """
         client = client_factory()
         if client is None:
