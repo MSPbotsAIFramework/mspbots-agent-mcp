@@ -19,7 +19,11 @@ _SUMMARY = ("id", "name", "purpose", "version", "kind", "updated", "publisher", 
 
 
 def _summary(row: dict[str, Any]) -> dict[str, Any]:
-    return {k: row.get(k) for k in _SUMMARY}
+    out = {k: row.get(k) for k in _SUMMARY}
+    # PRD-23011: an entry published from a use-case package carries it; entries without one have no key.
+    if row.get("package") is not None:
+        out["package"] = row["package"]
+    return out
 
 
 def _detail(row: dict[str, Any]) -> dict[str, Any]:
@@ -58,7 +62,8 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         `name`, `purpose`, `version`, `kind` (agent or sop), `updated`,
         `publisher` (display name) and `connectors` (each `{id, name,
         integration}`; `integration` is null when unknown). Content is not
-        returned; use mspbotsagent_get_template. Read only.
+        returned; use mspbotsagent_get_template. Package entries add `package`
+        (`{id, version}`). Read only.
         """
         client = client_factory()
         if client is None:
@@ -79,9 +84,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         (model, prompt, permission, interrupt_on, limits, review), `skills`,
         `connectors` (`{id, name, integration}` and allowed/denied tools),
         `onboarding_prompt`, `sop` and `missing_connectors`: connectors the
-        platform does not offer to this tenant. This does not say whether the
-        tenant has connected them. An unknown or unoffered id returns a
-        not-found error. Read only.
+        platform does not offer to this tenant. This does not say whether the tenant has
+        connected them. A package entry adds `package`.
+        An unknown or unoffered id is a not-found error. Read only.
         """
         client = client_factory()
         if client is None:
