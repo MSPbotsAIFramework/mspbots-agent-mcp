@@ -98,3 +98,27 @@ async def test_get_description_says_missing_means_not_offered():  # TC-TPL-016
     text = " ".join(tool.description.split())
     assert "does not offer to this tenant" in text
     assert "does not say whether the tenant has connected them" in text
+
+
+PACKAGE = {
+    "id": "pkg-1", "version": "1.0.0", "setupFiles": [{"name": "checklist.md", "text": "x"}],
+    "triggers": [{"name": "t", "filter": {"board": "S"}, "conditions": [{"field": "priority"}]}],
+    "forms": [{"name": "intake", "definition": {"fields": []}}],
+}
+
+
+@pytest.mark.asyncio
+async def test_package_passes_through_when_present():  # TC-PKG-003
+    client = FakeClient({"data": [{**ROW, "package": {"id": "pkg-1", "version": "1.0.0"}}]})
+    out = await call(client, "mspbotsagent_list_templates")
+    assert out["templates"][0]["package"] == {"id": "pkg-1", "version": "1.0.0"}
+    client = FakeClient({"data": {**DETAIL, "package": PACKAGE}})
+    assert (await call(client, "mspbotsagent_get_template", template_id="tpl_x"))["package"] == PACKAGE
+
+
+@pytest.mark.asyncio
+async def test_no_package_key_without_a_package():  # TC-PKG-020
+    out = await call(FakeClient({"data": [ROW]}), "mspbotsagent_list_templates")
+    assert "package" not in out["templates"][0]
+    detail = await call(FakeClient({"data": DETAIL}), "mspbotsagent_get_template", template_id="tpl_x")
+    assert "package" not in detail
