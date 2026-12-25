@@ -338,3 +338,50 @@ async def test_get_run_description_states_limit_and_offset():
     readme = open("README.md", encoding="utf-8").read()
     row = next(line for line in readme.splitlines() if "`mspbotsagent_get_run` |" in line)
     assert "8000" in row and "reply_offset" in row
+
+
+@pytest.mark.asyncio
+async def test_list_runs_since_after_until_and_bad_date_are_refused_without_a_call():
+    # PRD-23054 TC-RUNS-004: a clear message, never an unfiltered list
+    client = FakeClient({"list": [], "total": 0})
+    bad = json.loads(await call("mspbotsagent_list_runs", client, since="2026-12-02", until="2026-12-01"))
+    assert bad["error"]["code"] == "invalid_argument" and "must be before until" in bad["error"]["message"]
+    same = json.loads(await call("mspbotsagent_list_runs", client, since="2026-12-01", until="2026-12-01T00:00:00Z"))
+    assert "must be before until" in same["error"]["message"]
+    assert client.gets == []
+
+
+@pytest.mark.asyncio
+async def test_list_runs_old_range_is_passed_and_printed_and_no_runs_says_the_range():
+    # PRD-23054 TC-RUNS-011: no runs -> "No runs found" with the range the platform used
+    client = FakeClient({"list": [], "total": 0, "range": {"since": "2026-10-01T00:00:00.000Z", "until": "2026-10-05T00:00:00.000Z"}})
+    out = await call("mspbotsagent_list_runs", client, agent_id="a1", since="2026-10-01", until="2026-10-05")
+    assert client.gets[0][1]["since"] == "2026-10-01" and client.gets[0][1]["until"] == "2026-10-05"
+    assert out.startswith("No runs found for agent a1 (since 2026-10-01T00:00:00.000Z, until 2026-10-05T00:00:00.000Z)")
+
+
+@pytest.mark.asyncio
+async def test_list_runs_until_alone_is_passed_through():
+    client = FakeClient({"list": [], "total": 0})
+    await call("mspbotsagent_list_runs", client, until="2026-11-12")
+    assert client.gets[0][1]["until"] == "2026-11-12" and client.gets[0][1]["since"] is None
+
+
+@pytest.mark.asyncio
+async def test_list_runs_unreadable_range_says_so_and_lists_no_runs():
+    # PRD-23054 TC-RUNS-007: the platform cannot read the range in full
+    client = FakeClient(error=AgentError(502, "Run range cannot be read in full"))
+    out = await call("mspbotsagent_list_runs", client, since="2026-01-01")
+    assert "cannot be read in full" in out and "narrow it" in out and "r1" not in out
+
+
+@pytest.mark.asyncio
+async def test_list_runs_header_has_not_counted_line_and_approximate_total():
+    # PRD-23054 TC-RUNS-003/010
+    client = FakeClient({"list": [_row(1)], "total": 40, "page": 1, "totalApproximate": True}, {"r1": _detail()})
+    out = await call("mspbotsagent_list_runs", client)
+    lines = out.splitlines()
+    assert "1 shown of about 40 (total is approximate)" in lines[0]
+    assert "Not counted as runs: chats" in lines[0] and "resumed after an approval" in lines[0]
+    exact = await call("mspbotsagent_list_runs", FakeClient({"list": [_row(1)], "total": 1}, {"r1": _detail()}))
+    assert "1 shown of 1, page" in exact and "approximate" not in exact

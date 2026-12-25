@@ -7,7 +7,7 @@ agree with Agent Hub by construction. Nothing here writes: only GET calls are ma
 
 import asyncio
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
@@ -50,6 +50,34 @@ def _check_time(name: str, value: str | None) -> str | None:
     return None
 
 
+def _parse_time(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)  # no offset = UTC, as the platform reads it
+
+
+def _check_range(since: str | None, until: str | None) -> str | None:
+    """PRD-23054: both bounds given and since is not before until (each is valid on its own at this point)."""
+    if since is not None and until is not None and _parse_time(since) >= _parse_time(until):
+        return f"since ({short(since, 40)}) must be before until ({short(until, 40)})"
+    return None
+
+
+# PRD-23054: the platform's refusal for a since / until range too big to read in full, and the answer for it
+_RANGE_TOO_LARGE = "run range cannot be read in full"
+_RANGE_TOO_LARGE_REPLY = (
+    "This range cannot be read in full (too many runs in the window). No runs are listed; "
+    "narrow it with since / until."
+)
+_NOT_RUNS_LINE = "Not counted as runs: chats, builder chats, subagent wake-ups and steps resumed after an approval."
+
+
+def _range_text(listing: dict, since: str | None, until: str | None) -> str:
+    """The range the platform used (UTC instants), else what the caller sent."""
+    used = listing.get("range") if isinstance(listing.get("range"), dict) else {}
+    parts = [f"{k} {used.get(k) or v}" for k, v in (("since", since), ("until", until)) if used.get(k) or v]
+    return ", ".join(parts)
+
+
 # PRD-22773 r2: the platform trace route's own refusal texts (lower case) -> the one plain answer get_run gives
 _TRACE_REFUSALS = {
     "you don't have permission to view this agent": "Agent not found",
@@ -78,12 +106,12 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
         page: int | None = None,
         page_size: int | None = None,
     ) -> str:
-        """Recent runs of one agent (or the whole tenant), newest first, as text.
+        """Runs of one agent (or the whole tenant), newest first, as text.
 
         Each line: status, start time, trigger kind (live, rehearsal, test), cost in credits,
-        approvals waiting, plus the run and thread ids get_run needs. Filters: agent_id, status
-        (running, success, failed, waiting_approval, stopped), since / until (ISO time). Paged:
-        page_size 10, max 20. Read only. "cost unavailable" means not known, not 0.
+        approvals waiting, run and thread ids for get_run. Filters: agent_id, status (running,
+        success, failed, waiting_approval, stopped), since / until (ISO time, alone or both, any
+        age). Paged: page_size 10, max 20. Read only. "cost unavailable" = not known, not 0.
         """
         client = client_factory()
         if client is None:
@@ -94,6 +122,9 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
             problem = _check_time(name, value)
             if problem:
                 return _invalid(problem)
+        problem = _check_range(since, until)
+        if problem:
+            return _invalid(problem)
         size = max(1, min(page_size or _DEFAULT_PAGE_SIZE, _MAX_PAGE_SIZE))
         try:
             listing = _data(
@@ -130,20 +161,24 @@ def register(mcp: FastMCP, client_factory: Callable[[], AgentClient | None]) -> 
 
             details = await asyncio.gather(*(detail_of(r) for r in rows))
         except AgentError as e:
+            if e.message.strip().lower() == _RANGE_TOO_LARGE:
+                return _RANGE_TOO_LARGE_REPLY
             return e.to_envelope()
 
         scope = f"agent {short(agent_id, 60)}" if agent_id else "the tenant"
-        filters = ", ".join(f"{k} {v}" for k, v in (("status", status), ("since", since), ("until", until)) if v)
+        filters = ", ".join(x for x in (f"status {status}" if status else "", _range_text(listing, since, until)) if x)
         label = f" ({filters})" if filters else ""
         total = listing.get("total", len(rows))
+        # PRD-23054: the platform says when the total is not the number of runs got by paging to the end
+        total_text = f"about {total} (total is approximate)" if listing.get("totalApproximate") else str(total)
         # PRD-22578: no server filter for stopped, so say it is matched within the page, in every outcome
         note = " Status 'stopped' is matched within this page only." if status == "stopped" else ""
         if not rows:
             if status == "stopped" and page_rows:
-                note += (f" {page_rows} runs on this page of {total} total were not stopped."
+                note += (f" {page_rows} runs on this page of {total_text} total were not stopped."
                          " Try another page, or narrow the time range with since / until.")
             return f"No runs found for {scope}{label}.{note}"
-        lines = [f"Runs of {scope}{label}: {len(rows)} shown of {total}, page {listing.get('page', page or 1)}.{note}"]
+        lines = [f"Runs of {scope}{label}: {len(rows)} shown of {total_text}, page {listing.get('page', page or 1)}.{note} {_NOT_RUNS_LINE}"]
         lines += [run_line(i, r, d, client.run_url(r.get("agentId"), r.get("runId"))) for i, (r, d) in enumerate(zip(rows, details), 1)]
         lines.append("Next: call get_run with agent_id, run_id and thread_id from a line above.")
         return "\n".join(lines)
